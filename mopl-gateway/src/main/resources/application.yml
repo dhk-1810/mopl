@@ -58,12 +58,7 @@ spring:
             - id: user-service-auth-route
               uri: http://${USER_HOST}:8081
               predicates:
-                - Path=/api/auth/**
-
-            - id: user-service-oauth2-route
-              uri: http://${USER_HOST}:8081
-              predicates:
-                - Path=/oauth2/**, /login/oauth2/**
+                - Path=/api/auth/reset-password
 
             - id: user-service-users-route
               uri: http://${USER_HOST}:8081
@@ -104,15 +99,19 @@ spring:
               predicates:
                 - Path=/api/notifications/**
 
-            # 9. Keycloak Auth Route
-            - id: keycloak-route
-              uri: http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8090}
-              predicates:
-                - Path=/realms/**, /resources/**
-
 mopl:
+  user-service-url: http://${USER_HOST:localhost}:8081
+  internal-secret: ${INTERNAL_SYNC_SECRET:mopl-internal-sync-secret}
+  cognito:
+    region: ${COGNITO_REGION:ap-northeast-2}
+    user-pool-id: ${COGNITO_USER_POOL_ID:}
+    client-id: ${COGNITO_CLIENT_ID:}
+    client-secret: ${COGNITO_CLIENT_SECRET:}
+    domain: ${COGNITO_DOMAIN:}
+    callback-uri: ${COGNITO_CALLBACK_URI:${GATEWAY_URL:http://localhost:8080}/login/oauth2/code/cognito}
+    redirect-after-login: ${COGNITO_REDIRECT_AFTER_LOGIN:/}
+    cookie-secure: ${COGNITO_COOKIE_SECURE:false}
+    refresh-token-max-age-seconds: ${COGNITO_REFRESH_TOKEN_MAX_AGE_SECONDS:2592000}
   jwt:
-    access-token:
-      secret: ${JWT_ACCESS_TOKEN_SECRET:}
-    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8090}/realms/mopl/protocol/openid-connect/certs}
-    issuer: ${KEYCLOAK_ISSUER:http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8090}/realms/mopl}
+    jwk-set-uri: ${COGNITO_JWK_SET_URI:https://cognito-idp.${COGNITO_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}/.well-known/jwks.json}
+    issuer: ${COGNITO_ISSUER:https://cognito-idp.${COGNITO_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}}

@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.springframework.web.bind.annotation.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -17,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
@@ -31,6 +31,11 @@ public interface UserApi {
     @Operation(summary = "사용자 등록(회원가입)")
     @ApiResponse(responseCode = "201", description = "성공")
     ResponseEntity<UserDto> postUsers(@RequestBody(required = true) @Valid UserCreateRequest request);
+
+    @Operation(summary = "비밀번호 초기화")
+    @ApiResponse(responseCode = "204", description = "성공")
+    @ApiResponse(responseCode = "404", description = "해당 리소스 없음")
+    ResponseEntity<Void> resetPassword(@RequestBody(required = true) @Valid ResetPasswordRequest request);
 
     @Operation(summary = "사용자 비밀번호 수정")
     ResponseEntity<Void> updatePassword(
@@ -68,14 +73,4 @@ public interface UserApi {
             @Parameter(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)) @Valid UserUpdateRequest request,
             @Nullable MultipartFile image
     );
-
-//    @Operation(summary = "특정 사용자의 시청 세션 조회 (nullable)")
-//    @ApiResponse(responseCode = "200", description = "성공")
-//    @ApiResponse(responseCode = "400", description = "잘못된 요청")
-//    @ApiResponse(responseCode = "401", description = "인증 오류")
-//    @ApiResponse(responseCode = "500", description = "서버 오류")
-//    ResponseEntity<WatchingSessionDto> getSessionDetails (
-//            UUID WatcherId,
-//            MoplUserDetails userDetails
-//    );
 }

@@ -1,8 +1,9 @@
 package org.codeit.sb06.team03.mopl.cache;
 
 import lombok.RequiredArgsConstructor;
-import org.codeit.sb06.team03.mopl.service.ProfileQueryService;
-import org.codeit.sb06.team03.mopl.entity.Profile;
+import org.codeit.sb06.team03.mopl.entity.User;
+import org.codeit.sb06.team03.mopl.exception.user.UserNotFoundException;
+import org.codeit.sb06.team03.mopl.repository.UserRepository;
 import org.codeit.sb06.team03.mopl.service.cqrs.ExternalImageQueryService;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -16,10 +17,10 @@ public class ProfileImageCache {
 
     private final StringRedisTemplate redisTemplate;
     private final ExternalImageQueryService imageQueryService;
-    private final ProfileQueryService profileQueryService;
+    private final UserRepository userRepository;
 
     private static final String CACHE_KEY_PREFIX = "mopl:profile:image-url:";
-    private static final Duration CACHE_TTL = Duration.ofMinutes(50); // S3 URL signature duration is 1 hour, cache for 50 min
+    private static final Duration CACHE_TTL = Duration.ofMinutes(50);
 
     public String getProfileImageUrl(UUID userId) {
         String cacheKey = CACHE_KEY_PREFIX + userId;
@@ -29,9 +30,9 @@ public class ProfileImageCache {
             return cachedUrl;
         }
 
-        // Cache miss: getByIdsIn latest profile from DB, generate fresh presigned URL
-        Profile profile = profileQueryService.getById(userId);
-        String profileImageUrl = imageQueryService.getPresignedUrl(profile.getImageKey());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException(userId));
+        String profileImageUrl = imageQueryService.getPresignedUrl(user.getImageKey());
 
         if (profileImageUrl != null) {
             redisTemplate.opsForValue().set(cacheKey, profileImageUrl, CACHE_TTL);

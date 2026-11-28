@@ -1,8 +1,6 @@
 package org.codeit.sb06.team03.mopl.filter;
 
 import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSVerifier;
-import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.RemoteJWKSet;
 import com.nimbusds.jose.proc.JWSKeySelector;
@@ -11,6 +9,7 @@ import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,29 +27,29 @@ import reactor.core.publisher.Mono;
 
 import java.net.URI;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
+    private static final String INTERNAL_PATH_PATTERN = "/api/users/internal/**";
+
     private final ConfigurableJWTProcessor<SecurityContext> jwtProcessor;
-    private final JWSVerifier macVerifier;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     // 퍼블릭 허용 경로 목록 (인증 없이 접근 가능)
     private static final List<String> PUBLIC_PATHS = List.of(
             "/api/auth/sign-in",
+            "/api/auth/sign-out",
             "/api/auth/csrf-token",
             "/api/auth/refresh",
             "/api/auth/reset-password",
-            "/api/users", // 회원가입 POST
             "/oauth2/**",
             "/login/oauth2/**",
             "/oauth-redirect",
-            "/realms/**",
-            "/resources/**",
             "/ws/**",
             "/swagger-ui/**",
             "/v3/api-docs/**",
@@ -62,37 +61,41 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     public JwtAuthenticationFilter(
             @Value("${mopl.jwt.jwk-set-uri:}") String jwkSetUri,
-            @Value("${mopl.jwt.access-token.secret:}") String accessTokenSecret
+            @Value("${mopl.jwt.issuer:}") String expectedIssuer
     ) {
-        // 1. Keycloak OIDC 비대칭키(RS256) JWKS 프로세서 설정
-        if (StringUtils.hasText(jwkSetUri)) {
-            ConfigurableJWTProcessor<SecurityContext> processor = null;
-            try {
-                processor = new DefaultJWTProcessor<>();
-                JWKSource<SecurityContext> keySource = new RemoteJWKSet<>(new URI(jwkSetUri).toURL());
-                JWSKeySelector<SecurityContext> keySelector = new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keySource);
-                processor.setJWSKeySelector(keySelector);
-                log.info("Initialized Keycloak JWKS verification with URI: {}", jwkSetUri);
-            } catch (Exception e) {
-                log.warn("Failed to initialize RemoteJWKSet for URI: {}. RS256 verification may fail.", jwkSetUri, e);
-                processor = null;
-            }
-            this.jwtProcessor = processor;
-        } else {
-            this.jwtProcessor = null;
+        this.jwtProcessor = createJwtProcessor(jwkSetUri, expectedIssuer);
+    }
+
+    private ConfigurableJWTProcessor<SecurityContext> createJwtProcessor(String jwkSetUri, String expectedIssuer) {
+        if (!StringUtils.hasText(jwkSetUri) || jwkSetUri.contains("//.well-known")) {
+            log.warn("Cognito JWKS URI is not configured (value: {}). RS256 JWT verification is disabled.", jwkSetUri);
+            return null;
         }
 
-        // 2. 기존 대칭키(HS256) MACVerifier 설정 (하위 호환성)
-        if (StringUtils.hasText(accessTokenSecret)) {
-            JWSVerifier verifier = null;
-            try {
-                verifier = new MACVerifier(accessTokenSecret.getBytes());
-            } catch (Exception e) {
-                log.warn("Failed to initialize MACVerifier with provided secret", e);
+        try {
+            ConfigurableJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
+            JWKSource<SecurityContext> keySource = new RemoteJWKSet<>(new URI(jwkSetUri).toURL());
+            JWSKeySelector<SecurityContext> keySelector = new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keySource);
+            processor.setJWSKeySelector(keySelector);
+
+            JWTClaimsSet.Builder exactClaimsBuilder = new JWTClaimsSet.Builder()
+                    .claim("token_use", "access");
+            Set<String> requiredClaims = new HashSet<>(Set.of("sub", "exp", "token_use"));
+
+            if (StringUtils.hasText(expectedIssuer) && !expectedIssuer.endsWith("/")) {
+                exactClaimsBuilder.issuer(expectedIssuer);
+                requiredClaims.add("iss");
             }
-            this.macVerifier = verifier;
-        } else {
-            this.macVerifier = null;
+
+            processor.setJWTClaimsSetVerifier(
+                    new DefaultJWTClaimsVerifier<>(exactClaimsBuilder.build(), requiredClaims)
+            );
+
+            log.info("Initialized Cognito JWKS verification with URI: {}, issuer: {}", jwkSetUri, expectedIssuer);
+            return processor;
+        } catch (Exception e) {
+            log.warn("Failed to initialize Cognito RemoteJWKSet for URI: {}. RS256 verification may fail.", jwkSetUri, e);
+            return null;
         }
     }
 
@@ -101,48 +104,40 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
 
+        // 0. 외부에서 내부 동기화 경로 직접 접근 차단
+        if (pathMatcher.match(INTERNAL_PATH_PATTERN, path)) {
+            log.warn("Blocked external access to internal path: {} {}", request.getMethod(), path);
+            exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+            return exchange.getResponse().setComplete();
+        }
+
         // 1. 퍼블릭 경로 체크
         boolean isPublicPath = isPublicPath(path, request.getMethod().name());
 
-        // 2. 토큰 추출 (Authorization 헤더 또는 SSE용 쿼리파라미터 ?token= / ?access_token=...)
+        // 2. 토큰 추출 (Authorization 헤더, SSE/WS 쿼리파라미터, 쿠키)
         String token = resolveToken(request);
 
         if (StringUtils.hasText(token)) {
             try {
                 SignedJWT signedJWT = SignedJWT.parse(token);
                 JWSAlgorithm algorithm = signedJWT.getHeader().getAlgorithm();
-                JWTClaimsSet claimsSet = null;
 
-                if (JWSAlgorithm.RS256.equals(algorithm)) {
-                    if (jwtProcessor != null) {
-                        claimsSet = jwtProcessor.process(signedJWT, null);
-                    } else {
-                        log.warn("RS256 token received but Keycloak JWKS processor is not configured for path {}", path);
-                    }
-                } else if (JWSAlgorithm.HS256.equals(algorithm)) {
-                    if (macVerifier != null && signedJWT.verify(macVerifier)) {
-                        claimsSet = signedJWT.getJWTClaimsSet();
-                    } else {
-                        log.warn("HS256 signature verification failed for path {}", path);
-                    }
-                } else {
+                if (!JWSAlgorithm.RS256.equals(algorithm)) {
                     log.warn("Disallowed JWT algorithm detected: {} for path {}", algorithm, path);
-                }
-
-                if (claimsSet != null) {
+                } else if (jwtProcessor == null) {
+                    log.warn("RS256 token received but Cognito JWKS processor is not configured for path {}", path);
+                } else {
+                    JWTClaimsSet claimsSet = jwtProcessor.process(signedJWT, null);
                     Date expiration = claimsSet.getExpirationTime();
 
                     if (expiration != null && expiration.after(new Date())) {
                         String userId = claimsSet.getSubject();
                         String role = extractRole(claimsSet);
-                        log.debug("JWT verification success for path {}. UserId: {}, Role: {}", path, userId, role);
+                        log.debug("Cognito JWT verification success for path {}. UserId: {}, Role: {}", path, userId, role);
 
-                        // Request Header에 X-User-Id 및 X-User-Role 주입
                         ServerHttpRequest.Builder requestBuilder = request.mutate()
-                                .header("X-User-Id", userId);
-                        if (StringUtils.hasText(role)) {
-                            requestBuilder.header("X-User-Role", role);
-                        }
+                                .header("X-User-Id", userId)
+                                .header("X-User-Role", role);
 
                         return chain.filter(exchange.mutate().request(requestBuilder.build()).build());
                     } else {
@@ -150,7 +145,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
                     }
                 }
             } catch (Exception e) {
-                log.warn("JWT verification error for path {}: {}", path, e.getMessage());
+                log.warn("Cognito JWT verification error for path {}: {}", path, e.getMessage());
             }
         } else {
             log.debug("No JWT token found for path {}", path);
@@ -169,25 +164,20 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     private String extractRole(JWTClaimsSet claimsSet) {
         try {
-            String role = claimsSet.getStringClaim("role");
-            if (StringUtils.hasText(role)) {
-                return role;
-            }
-
-            // Keycloak 기본 형식: realm_access.roles
-            Map<String, Object> realmAccess = claimsSet.getJSONObjectClaim("realm_access");
-            if (realmAccess != null && realmAccess.get("roles") instanceof List<?> roles) {
-                if (roles.contains("ADMIN")) {
-                    return "ROLE_ADMIN";
-                }
-                if (roles.contains("USER")) {
-                    return "ROLE_USER";
+            Object groupsClaim = claimsSet.getClaim("cognito:groups");
+            if (groupsClaim instanceof List<?> groups) {
+                for (Object group : groups) {
+                    if (group == null) continue;
+                    String groupName = group.toString().trim();
+                    if ("ADMIN".equalsIgnoreCase(groupName) || "ROLE_ADMIN".equalsIgnoreCase(groupName)) {
+                        return "ROLE_ADMIN";
+                    }
                 }
             }
         } catch (Exception e) {
-            log.debug("Failed to extract role from JWT claims: {}", e.getMessage());
+            log.debug("Failed to extract cognito:groups from JWT claims: {}", e.getMessage());
         }
-        return null;
+        return "ROLE_USER";
     }
 
     private boolean isPublicPath(String path, String method) {

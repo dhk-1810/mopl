@@ -1,7 +1,6 @@
 package org.codeit.sb06.team03.mopl.dto.response;
 
-import org.codeit.sb06.team03.mopl.entity.Account;
-import org.codeit.sb06.team03.mopl.entity.Profile;
+import org.codeit.sb06.team03.mopl.entity.User;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,15 +14,15 @@ public record UserDto(
         String role,
         Boolean locked
 ) {
-    public static UserDto from(Account account, Profile profile, String profileImageUrl) {
+    public static UserDto from(User user, String profileImageUrl) {
         return new UserDto(
-                account.getId(),
-                account.getCreatedAt(),
-                account.getEmailAddress().value(),
-                profile.getName(),
+                user.getId(),
+                user.getCreatedAt(),
+                user.getEmail(),
+                user.getName(),
                 profileImageUrl,
-                account.getRole().name(),
-                account.isLocked()
+                user.getRole().name(),
+                user.isLocked()
         );
     }
 }

@@ -65,37 +65,10 @@ spring:
           auth: ${mopl.mail.properties.mail.smtp.auth}
           starttls:
             enable: ${mopl.mail.properties.mail.smtp.starttls.enable}
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
-            redirect-uri: "${GATEWAY_URL:http://localhost:8080}/login/oauth2/code/google"
-            scope: profile,email # 제공자의 서비스 scope. OIDC 비활성화 및 CustomOAuth2UserService 사용
-          kakao:
-            client-id: ${KAKAO_CLIENT_ID}
-            client-secret: ${KAKAO_CLIENT_SECRET}
-            client-authentication-method: client_secret_post
-            authorization-grant-type: authorization_code
-            redirect-uri: "${GATEWAY_URL:http://localhost:8080}/login/oauth2/code/kakao"
-            scope: profile_nickname
-        provider:
-          kakao:
-            authorization-uri: https://kauth.kakao.com/oauth/authorize
-            token-uri: https://kauth.kakao.com/oauth/token
-            user-info-uri: https://kapi.kakao.com/v2/user/me
-            user-name-attribute: id
 
 mopl:
-  oauth2:
-    redirect-uri:
-      success: "${GATEWAY_URL:http://localhost:8080}/oauth-redirect"
-      failure: "${GATEWAY_URL:http://localhost:8080}/sign-in"
+  internal-secret: ${INTERNAL_SYNC_SECRET:mopl-internal-sync-secret}
   account:
-    password-policy: "bcrypt"
-    temp-password-policy: "fixed"
     temp-password-reset-timeout-policy-in-minutes: 3
   storage:
     aws:
@@ -115,19 +88,11 @@ mopl:
           auth: true
           starttls:
             enable: true
-  jwt:
-    access-token:
-      secret: ${JWT_ACCESS_TOKEN_SECRET:sb06-mopl-team03-jwt-temporary-secret}
-      expiration-ms: ${ACCESS_TOKEN_EXPIRATION_MS:300000}
-    refresh-token:
-      secret: ${JWT_REFRESH_TOKEN_SECRET:sb06-mopl-team03-jwt-temporary-secret}
-      expiration-ms: ${REFRESH_TOKEN_EXPIRATION_MS:604800000}
-    max-session: ${JWT_MAX_SESSION:1}
-  keycloak:
-    server-url: ${KEYCLOAK_SERVER_URL:http://${KEYCLOAK_HOST:mopl-keycloak}:${KEYCLOAK_PORT:8090}}
-    realm: ${KEYCLOAK_REALM:mopl}
-    admin-username: ${KEYCLOAK_ADMIN:admin}
-    admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
+  cognito:
+    region: ${COGNITO_REGION:${AWS_REGION:ap-northeast-2}}
+    user-pool-id: ${COGNITO_USER_POOL_ID:}
+    access-key: ${COGNITO_AWS_ACCESS_KEY:${AWS_ACCESS_KEY:}}
+    secret-key: ${COGNITO_AWS_SECRET_KEY:${AWS_SECRET_KEY:}}
 
 
 management:

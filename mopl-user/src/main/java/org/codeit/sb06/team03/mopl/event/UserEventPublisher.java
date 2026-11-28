@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.config.KafkaConfig;
 import org.codeit.sb06.team03.mopl.config.RabbitConfig;
-import org.codeit.sb06.team03.mopl.security.jwt.registry.JwtRegistry;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
@@ -16,7 +15,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class UserEventPublisher {
 
-    private final JwtRegistry jwtRegistry;
     private final RabbitTemplate rabbitTemplate;
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -88,7 +86,7 @@ public class UserEventPublisher {
     public void handleAccountLockUpdatedEvent(AccountLockUpdatedEvent event) {
         log.info("Handling AccountLockUpdatedEvent: {}", event);
         if (event.locked()) {
-            jwtRegistry.invalidateAllByUserId(event.accountId());
+            // TODO Cognito에 작업 필요?
             rabbitTemplate.convertAndSend(
                     RabbitConfig.WATCHING_SESSION_EXCHANGE,
                     RabbitConfig.WATCHING_SESSION_DELETE_ROUTING_KEY,
