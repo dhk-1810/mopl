@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,21 +35,7 @@ public class ContentGrpcService extends ContentServiceGrpc.ContentServiceImplBas
             UUID contentId = UUID.fromString(request.getContentId());
             ContentReadModel content = contentQueryService.get(contentId);
 
-            ContentResponse.Builder builder = ContentResponse.newBuilder()
-                    .setId(content.id().toString())
-                    .setType(content.type() != null ? content.type().name() : "")
-                    .setTitle(content.title() != null ? content.title() : "")
-                    .setDescription(content.description() != null ? content.description() : "")
-                    .setThumbnailUrl(content.thumbnailKey() != null ? content.thumbnailKey() : "")
-                    .setAverageRating(content.averageRating())
-                    .setReviewCount(content.reviewCount())
-                    .setWatcherCount(content.watcherCount());
-
-            if (content.tags() != null) {
-                builder.addAllTags(content.tags());
-            }
-
-            responseObserver.onNext(builder.build());
+            responseObserver.onNext(toContentResponse(content));
             responseObserver.onCompleted();
         } catch (IllegalArgumentException e) {
             log.warn("Invalid contentId format: {}", request.getContentId());
@@ -57,6 +44,54 @@ public class ContentGrpcService extends ContentServiceGrpc.ContentServiceImplBas
             log.warn("Failed to get content for id: {}, error: {}", request.getContentId(), e.getMessage());
             responseObserver.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         }
+    }
+
+    @Override
+    @Transactional(value = "contentTransactionManager", readOnly = true)
+    public void getContents(GetContentsRequest request, StreamObserver<GetContentsResponse> responseObserver) {
+        try {
+            Set<UUID> contentIds = new HashSet<>();
+            for (String rawId : request.getContentIdsList()) {
+                if (rawId != null && !rawId.isBlank()) {
+                    contentIds.add(UUID.fromString(rawId));
+                }
+            }
+
+            GetContentsResponse.Builder responseBuilder = GetContentsResponse.newBuilder();
+            if (!contentIds.isEmpty()) {
+                List<ContentReadModel> contents = contentQueryService.getByIds(contentIds);
+                for (ContentReadModel content : contents) {
+                    responseBuilder.addContents(toContentResponse(content));
+                }
+            }
+
+            responseObserver.onNext(responseBuilder.build());
+            responseObserver.onCompleted();
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid contentId format in getContents: {}", e.getMessage());
+            responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("Invalid contentId format").asRuntimeException());
+        } catch (Exception e) {
+            log.error("Failed to get contents via gRPC: {}", e.getMessage(), e);
+            responseObserver.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    private ContentResponse toContentResponse(ContentReadModel content) {
+        ContentResponse.Builder builder = ContentResponse.newBuilder()
+                .setId(content.id().toString())
+                .setType(content.type() != null ? content.type().name() : "")
+                .setTitle(content.title() != null ? content.title() : "")
+                .setDescription(content.description() != null ? content.description() : "")
+                .setThumbnailUrl(content.thumbnailKey() != null ? content.thumbnailKey() : "")
+                .setAverageRating(content.averageRating())
+                .setReviewCount(content.reviewCount())
+                .setWatcherCount(content.watcherCount());
+
+        if (content.tags() != null) {
+            builder.addAllTags(content.tags());
+        }
+
+        return builder.build();
     }
 
     @Override

@@ -5,8 +5,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.client.ImageGrpcClient;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -36,13 +40,34 @@ public class ImageReplicaQueryService {
         if (imageKeys == null || imageKeys.isEmpty()) {
             return Map.of();
         }
-        return imageKeys.stream()
+        Set<String> distinctKeys = imageKeys.stream()
                 .filter(key -> key != null && !key.isBlank())
-                .distinct()
-                .collect(Collectors.toMap(
-                        key -> key,
-                        this::getPresignedUrl,
-                        (existing, replacement) -> existing
-                ));
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (distinctKeys.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<String, String> result = new HashMap<>();
+        List<String> s3Keys = new ArrayList<>();
+        for (String key : distinctKeys) {
+            if (key.startsWith("http://") || key.startsWith("https://")) {
+                result.put(key, key);
+            } else {
+                s3Keys.add(key);
+            }
+        }
+
+        if (!s3Keys.isEmpty()) {
+            for (ImageGrpcClient.ImageDto dto : imageGrpcClient.getPresignedUrls(s3Keys)) {
+                if (dto.key() != null && dto.presignedUrl() != null && !dto.presignedUrl().isBlank()) {
+                    result.put(dto.key(), dto.presignedUrl());
+                }
+            }
+            for (String key : s3Keys) {
+                result.putIfAbsent(key, key);
+            }
+        }
+
+        return result;
     }
 }

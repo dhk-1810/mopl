@@ -13,14 +13,23 @@ option java_outer_classname = "ImageProto";
  */
 service ImageService {
   rpc GetPresignedUrl (GetPresignedUrlRequest) returns (GetPresignedUrlResponse);
+  rpc GetPresignedUrls (GetPresignedUrlsRequest) returns (GetPresignedUrlsResponse);
 }
 
 message GetPresignedUrlRequest {
   string key = 1;
 }
 
+message GetPresignedUrlsRequest {
+  repeated string keys = 1;
+}
+
 message GetPresignedUrlResponse {
   string key = 1;
   string presigned_url = 2;
   string exp = 3;
+}
+
+message GetPresignedUrlsResponse {
+  repeated GetPresignedUrlResponse images = 1;
 }

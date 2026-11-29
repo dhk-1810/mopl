@@ -10,6 +10,8 @@ import org.codeit.sb06.team03.mopl.entity.policy.PresignedUrlTimeoutPolicy;
 import org.codeit.sb06.team03.mopl.event.ImagePresignedUrlKafkaEvent;
 import org.codeit.sb06.team03.mopl.grpc.image.GetPresignedUrlRequest;
 import org.codeit.sb06.team03.mopl.grpc.image.GetPresignedUrlResponse;
+import org.codeit.sb06.team03.mopl.grpc.image.GetPresignedUrlsRequest;
+import org.codeit.sb06.team03.mopl.grpc.image.GetPresignedUrlsResponse;
 import org.codeit.sb06.team03.mopl.grpc.image.ImageServiceGrpc;
 import org.codeit.sb06.team03.mopl.repository.ImageRepository;
 import org.codeit.sb06.team03.mopl.service.S3Service;
@@ -18,7 +20,14 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @GrpcService
@@ -102,6 +111,89 @@ public class ImageGrpcService extends ImageServiceGrpc.ImageServiceImplBase {
         } catch (Exception e) {
             log.error("Failed to get/renew Presigned URL for key: {}", key, e);
             responseObserver.onError(Status.INTERNAL.withDescription("Failed to get presigned URL: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    @Transactional("imageTransactionManager")
+    public void getPresignedUrls(GetPresignedUrlsRequest request, StreamObserver<GetPresignedUrlsResponse> responseObserver) {
+        try {
+            Set<String> distinctKeys = new LinkedHashSet<>();
+            for (String rawKey : request.getKeysList()) {
+                if (rawKey != null && !rawKey.isBlank()) {
+                    distinctKeys.add(rawKey);
+                }
+            }
+
+            GetPresignedUrlsResponse.Builder responseBuilder = GetPresignedUrlsResponse.newBuilder();
+            if (distinctKeys.isEmpty()) {
+                responseObserver.onNext(responseBuilder.build());
+                responseObserver.onCompleted();
+                return;
+            }
+
+            List<String> s3Keys = new ArrayList<>();
+            for (String key : distinctKeys) {
+                if (key.startsWith("http://") || key.startsWith("https://")) {
+                    responseBuilder.addImages(GetPresignedUrlResponse.newBuilder()
+                            .setKey(key)
+                            .setPresignedUrl(key)
+                            .setExp("")
+                            .build());
+                } else {
+                    s3Keys.add(key);
+                }
+            }
+
+            if (!s3Keys.isEmpty()) {
+                Map<String, TimeoutImage> existingMap = imageRepository.findByKeyIn(s3Keys).stream()
+                        .collect(Collectors.toMap(TimeoutImage::getKey, Function.identity(), (a, b) -> a));
+
+                List<TimeoutImage> toSave = new ArrayList<>();
+                List<ImagePresignedUrlKafkaEvent> eventsToPublish = new ArrayList<>();
+
+                for (String key : s3Keys) {
+                    TimeoutImage existing = existingMap.get(key);
+                    String presignedUrl;
+                    Instant exp;
+
+                    if (existing != null && !existing.isExpired()) {
+                        presignedUrl = existing.getPresignedUrl();
+                        exp = existing.getExp();
+                    } else {
+                        exp = presignedUrlTimeoutPolicy.createExp(Instant.now());
+                        presignedUrl = s3Service.createPresignedUrl(key, presignedUrlTimeoutPolicy.timeout());
+
+                        if (existing != null) {
+                            existing.updatePresignedUrl(exp, presignedUrl);
+                            toSave.add(existing);
+                        } else {
+                            toSave.add(TimeoutImage.create(key, exp, presignedUrl));
+                        }
+                        eventsToPublish.add(new ImagePresignedUrlKafkaEvent(key, presignedUrl, exp));
+                    }
+
+                    responseBuilder.addImages(GetPresignedUrlResponse.newBuilder()
+                            .setKey(key)
+                            .setPresignedUrl(presignedUrl != null ? presignedUrl : "")
+                            .setExp(exp != null ? exp.toString() : "")
+                            .build());
+                }
+
+                if (!toSave.isEmpty()) {
+                    imageRepository.saveAll(toSave);
+                    for (ImagePresignedUrlKafkaEvent event : eventsToPublish) {
+                        kafkaTemplate.send(KafkaConfig.TOPIC_IMAGE_PRESIGNED_URL_EVENTS, event.key(), event);
+                    }
+                    log.info("Batch lazy renewed {} Presigned URLs", toSave.size());
+                }
+            }
+
+            responseObserver.onNext(responseBuilder.build());
+            responseObserver.onCompleted();
+        } catch (Exception e) {
+            log.error("Failed to batch get/renew Presigned URLs", e);
+            responseObserver.onError(Status.INTERNAL.withDescription("Failed to get presigned URLs: " + e.getMessage()).asRuntimeException());
         }
     }
 }

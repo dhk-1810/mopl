@@ -8,6 +8,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
 @RequiredArgsConstructor
 @Component
 public class UserReplicaWriter {
@@ -19,7 +24,25 @@ public class UserReplicaWriter {
         if (userDto == null) {
             return null;
         }
-        UserReplica view = UserReplica.create(userDto.id(), userDto.name(), userDto.profileImageKey());
-        return userReplicaRepository.save(view);
+        return userReplicaRepository.save(toUserReplica(userDto));
+    }
+
+    @Transactional(value = "dmTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    public List<UserReplica> saveAllFromDtos(Collection<UserGrpcClient.UserDto> userDtos) {
+        if (userDtos == null || userDtos.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<UserReplica> replicas = userDtos.stream()
+                .filter(Objects::nonNull)
+                .map(this::toUserReplica)
+                .toList();
+        if (replicas.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return userReplicaRepository.saveAll(replicas);
+    }
+
+    private UserReplica toUserReplica(UserGrpcClient.UserDto userDto) {
+        return UserReplica.create(userDto.id(), userDto.name(), userDto.profileImageKey());
     }
 }

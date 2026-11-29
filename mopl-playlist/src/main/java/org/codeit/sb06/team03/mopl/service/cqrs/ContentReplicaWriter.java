@@ -8,6 +8,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
 /**
  * AOP Self-Invocation 방지를 위해 별도 클래스로 분리.
  */
@@ -22,8 +27,27 @@ public class ContentReplicaWriter {
         if (contentDto == null) {
             return null;
         }
+        return contentReplicaRepository.save(toContentReplica(contentDto));
+    }
+
+    @Transactional(value = "playlistTransactionManager", propagation = Propagation.REQUIRES_NEW)
+    public List<ContentReplica> saveAllFromDtos(Collection<ContentDto> contentDtos) {
+        if (contentDtos == null || contentDtos.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<ContentReplica> replicas = contentDtos.stream()
+                .filter(Objects::nonNull)
+                .map(this::toContentReplica)
+                .toList();
+        if (replicas.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return contentReplicaRepository.saveAll(replicas);
+    }
+
+    private ContentReplica toContentReplica(ContentDto contentDto) {
         String tags = contentDto.tags() != null ? String.join(",", contentDto.tags()) : "";
-        ContentReplica view = ContentReplica.create(
+        return ContentReplica.create(
                 contentDto.id(),
                 contentDto.type(),
                 contentDto.title(),
@@ -34,6 +58,5 @@ public class ContentReplicaWriter {
                 contentDto.reviewCount(),
                 contentDto.watcherCount()
         );
-        return contentReplicaRepository.save(view);
     }
 }

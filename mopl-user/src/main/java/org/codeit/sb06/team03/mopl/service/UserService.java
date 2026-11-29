@@ -28,6 +28,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -285,6 +286,13 @@ public class UserService {
     public User getById(UUID userId) {
         return readTx.execute(status -> userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId)));
+    }
+
+    public List<User> getByIds(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return readTx.execute(status -> userRepository.findAllById(userIds));
     }
 
     private String validateEmail(String email) {

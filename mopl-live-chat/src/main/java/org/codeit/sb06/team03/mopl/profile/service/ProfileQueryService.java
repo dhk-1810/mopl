@@ -34,20 +34,27 @@ public class ProfileQueryService {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        List<UserReplica> list = profileRepository.findByAccountIdIn(ids);
+        List<UUID> distinctIds = ids.stream().filter(Objects::nonNull).distinct().toList();
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<UserReplica> list = profileRepository.findByAccountIdIn(distinctIds);
         Map<UUID, ProfileReadModel> result = list.stream()
                 .map(ProfileReadModel::from)
                 .collect(Collectors.toMap(
                         ProfileReadModel::userId,
-                        rm -> rm
+                        rm -> rm,
+                        (a, b) -> a,
+                        HashMap::new
                 ));
 
-        for (UUID id : ids) {
-            if (!result.containsKey(id)) {
-                ProfileReadModel fetched = fetchProfileViaGrpc(id);
-                if (fetched != null) {
-                    result.put(id, fetched);
-                }
+        List<UUID> missingIds = distinctIds.stream()
+                .filter(id -> !result.containsKey(id))
+                .toList();
+
+        if (!missingIds.isEmpty()) {
+            for (ProfileReadModel fetched : fetchProfilesViaGrpc(missingIds)) {
+                result.put(fetched.userId(), fetched);
             }
         }
         return result;
@@ -55,6 +62,21 @@ public class ProfileQueryService {
 
     public List<UserReplica> loadByNameContaining(String name) {
         return profileRepository.findByNameContaining(name);
+    }
+
+    private List<ProfileReadModel> fetchProfilesViaGrpc(Collection<UUID> userIds) {
+        try {
+            return userGrpcClient.getUsersByIds(userIds).stream()
+                    .map(userDto -> new ProfileReadModel(
+                            userDto.id(),
+                            userDto.name(),
+                            userDto.profileImageKey()
+                    ))
+                    .toList();
+        } catch (Exception e) {
+            log.error("Failed to batch fetch user profiles via gRPC for {} userIds", userIds.size(), e);
+            return Collections.emptyList();
+        }
     }
 
     private ProfileReadModel fetchProfileViaGrpc(UUID userId) {

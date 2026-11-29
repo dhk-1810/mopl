@@ -8,6 +8,7 @@ option java_outer_classname = "ContentProto";
 
 service ContentService {
   rpc GetContent (GetContentRequest) returns (ContentResponse);
+  rpc GetContents (GetContentsRequest) returns (GetContentsResponse);
   rpc CheckContentExists (CheckContentExistsRequest) returns (CheckContentExistsResponse);
   rpc BatchCreateContents (BatchCreateContentsRequest) returns (BatchCreateContentsResponse);
   rpc BatchUpdateWatcherCounts (BatchUpdateWatcherCountsRequest) returns (BatchUpdateWatcherCountsResponse);
@@ -15,6 +16,14 @@ service ContentService {
 
 message GetContentRequest {
   string content_id = 1;
+}
+
+message GetContentsRequest {
+  repeated string content_ids = 1;
+}
+
+message GetContentsResponse {
+  repeated ContentResponse contents = 1;
 }
 
 message CheckContentExistsRequest {
