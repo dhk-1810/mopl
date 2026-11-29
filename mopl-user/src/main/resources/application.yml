@@ -89,10 +89,15 @@ mopl:
           starttls:
             enable: true
   cognito:
-    region: ${COGNITO_REGION:${AWS_REGION:ap-northeast-2}}
+    region: ${AWS_REGION:ap-northeast-2}
     user-pool-id: ${COGNITO_USER_POOL_ID:}
     access-key: ${COGNITO_AWS_ACCESS_KEY:${AWS_ACCESS_KEY:}}
     secret-key: ${COGNITO_AWS_SECRET_KEY:${AWS_SECRET_KEY:}}
+  admin:
+    seed-enabled: ${ADMIN_SEED_ENABLED:true}
+    email: ${ADMIN_EMAIL:admin@mopl.com}
+    name: ${ADMIN_NAME:admin}
+    password: ${ADMIN_PASSWORD:Password1!}
 
 
 management:

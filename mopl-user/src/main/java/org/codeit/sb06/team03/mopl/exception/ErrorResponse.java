@@ -1,4 +1,4 @@
-package org.codeit.sb06.team03.mopl;
+package org.codeit.sb06.team03.mopl.exception;
 
 import java.util.List;
 

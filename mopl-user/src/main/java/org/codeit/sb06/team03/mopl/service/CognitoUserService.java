@@ -44,6 +44,84 @@ public class CognitoUserService {
     public record CreatedCognitoUser(UUID sub, String username) {
     }
 
+    public record SeededCognitoUser(UUID sub, String username, boolean newlyCreated) {
+    }
+
+    public SeededCognitoUser ensureAdminUser(String email, String name, String password) {
+        String userPoolId = requireUserPoolId();
+        String displayName = StringUtils.hasText(name) ? name : email;
+
+        Optional<UserType> existingOpt = findCognitoUserByEmail(userPoolId, email);
+        if (existingOpt.isPresent()) {
+            return ensureExistingAdminGroup(userPoolId, email, existingOpt.get());
+        }
+
+        AdminCreateUserResponse createResponse;
+        try {
+            createResponse = cognitoClient.adminCreateUser(AdminCreateUserRequest.builder()
+                    .userPoolId(userPoolId)
+                    .username(email)
+                    .messageAction(MessageActionType.SUPPRESS)
+                    .userAttributes(
+                            AttributeType.builder().name("email").value(email).build(),
+                            AttributeType.builder().name("email_verified").value("true").build(),
+                            AttributeType.builder().name("name").value(displayName).build()
+                    )
+                    .build());
+        } catch (UsernameExistsException e) {
+            UserType existingUser = findCognitoUserByEmail(userPoolId, email)
+                    .orElseThrow(() -> new IllegalStateException("Cognito user already exists but could not be found: " + email, e));
+            return ensureExistingAdminGroup(userPoolId, email, existingUser);
+        }
+
+        UserType createdUser = createResponse.user();
+        String cognitoUsername = createdUser.username();
+        UUID sub = extractSub(createdUser)
+                .orElseThrow(() -> new IllegalStateException("Cognito created admin user without sub attribute: " + email));
+
+        try {
+            cognitoClient.adminSetUserPassword(AdminSetUserPasswordRequest.builder()
+                    .userPoolId(userPoolId)
+                    .username(cognitoUsername)
+                    .password(password)
+                    .permanent(true)
+                    .build());
+
+            addUserToGroupQuietly(userPoolId, cognitoUsername, GROUP_ADMIN);
+
+            log.info("Successfully created Cognito admin user: email={}, sub={}, username={}", email, sub, cognitoUsername);
+            return new SeededCognitoUser(sub, cognitoUsername, true);
+        } catch (Exception e) {
+            log.error("Failed to finalize Cognito admin user setup for {}; rolling back Cognito user: {}", email, e.getMessage());
+            deleteUserByUsername(cognitoUsername);
+            throw e;
+        }
+    }
+
+    private SeededCognitoUser ensureExistingAdminGroup(String userPoolId, String email, UserType existingUser) {
+        String cognitoUsername = existingUser.username();
+        UUID sub = extractSub(existingUser)
+                .orElseThrow(() -> new IllegalStateException("Existing Cognito user without sub attribute: " + email));
+        addUserToGroupQuietly(userPoolId, cognitoUsername, GROUP_ADMIN);
+        removeUserFromGroupQuietly(userPoolId, cognitoUsername, GROUP_USER);
+        log.info("Reused existing Cognito user for admin seed: email={}, sub={}, username={}", email, sub, cognitoUsername);
+        return new SeededCognitoUser(sub, cognitoUsername, false);
+    }
+
+    private Optional<UserType> findCognitoUserByEmail(String userPoolId, String email) {
+        ListUsersResponse response = cognitoClient.listUsers(ListUsersRequest.builder()
+                .userPoolId(userPoolId)
+                .filter("email = \"" + email + "\"")
+                .limit(1)
+                .build());
+
+        List<UserType> users = response.users();
+        if (users == null || users.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(users.get(0));
+    }
+
     public CreatedCognitoUser createUser(String email, String name, String password) {
         String userPoolId = requireUserPoolId();
         String displayName = StringUtils.hasText(name) ? name : email;

@@ -79,6 +79,36 @@ public class UserService {
         this.tempPasswordTimeoutMinutes = tempPasswordTimeoutMinutes;
     }
 
+    public boolean seedAdminIfAbsent(String rawEmail, String name, String password) {
+        String email = validateEmail(rawEmail);
+
+        Boolean exists = readTx.execute(status -> userRepository.existsByEmail(email));
+        if (Boolean.TRUE.equals(exists)) {
+            return false;
+        }
+
+        CognitoUserService.SeededCognitoUser cognitoAdmin = cognitoUserService.ensureAdminUser(email, name, password);
+
+        try {
+            Boolean created = writeTx.execute(status -> {
+                if (userRepository.existsByEmail(email)) {
+                    return false;
+                }
+                User adminUser = User.create(cognitoAdmin.sub(), email, name);
+                adminUser.updateRole(Role.ADMIN);
+                userRepository.save(adminUser);
+                eventPublisher.publishEvent(new ProfileCreatedEvent(adminUser.getId(), adminUser.getName(), null));
+                return true;
+            });
+            return Boolean.TRUE.equals(created);
+        } catch (Exception e) {
+            if (cognitoAdmin.newlyCreated()) {
+                cognitoUserService.deleteUserByUsername(cognitoAdmin.username());
+            }
+            throw e;
+        }
+    }
+
     public UserDto register(UserCreateRequest request) {
         String email = validateEmail(request.email());
 

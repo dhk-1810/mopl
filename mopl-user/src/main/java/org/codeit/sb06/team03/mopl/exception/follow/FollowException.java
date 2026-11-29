@@ -1,8 +1,8 @@
 package org.codeit.sb06.team03.mopl.exception.follow;
 
-public class FollowException extends RuntimeException {
+public abstract class FollowException extends RuntimeException {
 
-    public FollowException(String message) {
+    protected FollowException(String message) {
         super(message);
     }
 }

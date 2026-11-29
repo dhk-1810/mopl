@@ -1,4 +1,4 @@
-package org.codeit.sb06.team03.mopl.client;
+package org.codeit.sb06.team03.mopl.grpc;
 
 import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.client.inject.GrpcClient;

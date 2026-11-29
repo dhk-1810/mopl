@@ -8,21 +8,21 @@ spring:
     gateway:
       server:
         webflux:
-          globalcors:
-            add-to-simple-url-handler-mapping: true # Preflight OPTIONS 요청 다운스트림으로 라우트 안하고 즉시 응답 처리
-            cors-configurations:
-              '[/**]':
-                allowedOriginPatterns: "${CORS_ALLOWED_ORIGINS}"
-                allowedMethods:
-                  - GET
-                  - POST
-                  - PUT
-                  - DELETE
-                  - PATCH
-                  - OPTIONS
-                allowedHeaders: "*"
-                allowCredentials: true
-                max-age: 3600
+#          globalcors: # 프론트도 Same Origin이라 필요 없음.
+#            add-to-simple-url-handler-mapping: true # Preflight OPTIONS 요청 다운스트림으로 라우트 안하고 즉시 응답 처리
+#            cors-configurations:
+#              '[/**]':
+#                allowedOriginPatterns: "${CORS_ALLOWED_ORIGINS}"
+#                allowedMethods:
+#                  - GET
+#                  - POST
+#                  - PUT
+#                  - DELETE
+#                  - PATCH
+#                  - OPTIONS
+#                allowedHeaders: "*"
+#                allowCredentials: true
+#                max-age: 3600
 
           routes:
             # 1. Live Chat / Watching Session Service
@@ -103,15 +103,15 @@ mopl:
   user-service-url: http://${USER_HOST:localhost}:8081
   internal-secret: ${INTERNAL_SYNC_SECRET:mopl-internal-sync-secret}
   cognito:
-    region: ${COGNITO_REGION:ap-northeast-2}
-    user-pool-id: ${COGNITO_USER_POOL_ID:}
-    client-id: ${COGNITO_CLIENT_ID:}
-    client-secret: ${COGNITO_CLIENT_SECRET:}
+    region: ${AWS_REGION}
+    user-pool-id: ${COGNITO_USER_POOL_ID}
+    client-id: ${COGNITO_CLIENT_ID}
+    client-secret: ${COGNITO_CLIENT_SECRET}
     domain: ${COGNITO_DOMAIN:}
     callback-uri: ${COGNITO_CALLBACK_URI:${GATEWAY_URL:http://localhost:8080}/login/oauth2/code/cognito}
     redirect-after-login: ${COGNITO_REDIRECT_AFTER_LOGIN:/}
     cookie-secure: ${COGNITO_COOKIE_SECURE:false}
     refresh-token-max-age-seconds: ${COGNITO_REFRESH_TOKEN_MAX_AGE_SECONDS:2592000}
   jwt:
-    jwk-set-uri: ${COGNITO_JWK_SET_URI:https://cognito-idp.${COGNITO_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}/.well-known/jwks.json}
-    issuer: ${COGNITO_ISSUER:https://cognito-idp.${COGNITO_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}}
+    jwk-set-uri: ${COGNITO_JWK_SET_URI:https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}/.well-known/jwks.json}
+    issuer: ${COGNITO_ISSUER:https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}}

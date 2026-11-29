@@ -86,7 +86,6 @@ public class UserEventPublisher {
     public void handleAccountLockUpdatedEvent(AccountLockUpdatedEvent event) {
         log.info("Handling AccountLockUpdatedEvent: {}", event);
         if (event.locked()) {
-            // TODO Cognito에 작업 필요?
             rabbitTemplate.convertAndSend(
                     RabbitConfig.WATCHING_SESSION_EXCHANGE,
                     RabbitConfig.WATCHING_SESSION_DELETE_ROUTING_KEY,

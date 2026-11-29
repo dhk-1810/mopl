@@ -7,7 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.codeit.sb06.team03.mopl.ErrorResponse;
+import org.codeit.sb06.team03.mopl.exception.ErrorResponse;
 import org.codeit.sb06.team03.mopl.dto.request.*;
 import org.codeit.sb06.team03.mopl.dto.response.CursorResponseUserDto;
 import org.codeit.sb06.team03.mopl.dto.response.UserDto;

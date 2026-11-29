@@ -2,7 +2,7 @@ package org.codeit.sb06.team03.mopl.service.cqrs;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.codeit.sb06.team03.mopl.client.ImageGrpcClient;
+import org.codeit.sb06.team03.mopl.grpc.ImageGrpcClient;
 import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalImageView;
 import org.codeit.sb06.team03.mopl.repository.cqrs.ExternalImageViewRepository;
 import org.springframework.stereotype.Service;
