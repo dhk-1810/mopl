@@ -3,7 +3,7 @@ package org.codeit.sb06.team03.mopl.event;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.enums.WatchType;
-import org.codeit.sb06.team03.mopl.image.service.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.image.service.ImageReplicaQueryService;
 import org.codeit.sb06.team03.mopl.profile.domain.ProfileReadModel;
 import org.codeit.sb06.team03.mopl.profile.service.ProfileQueryService;
 import org.codeit.sb06.team03.mopl.service.application.LiveChatRoomCommandService;
@@ -31,7 +31,7 @@ public class LiveChatInternalEventListener {
     private final LiveChatRoomCommandService liveChatRoomCommandService;
     private final WatchingSessionCommandService watchingSessionCommandService;
     private final ProfileQueryService profileQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final ImageReplicaQueryService imageQueryService;
 
     @EventListener
     void onLiveChatRoomSubscribedEvent(SessionSubscribeEvent event) {

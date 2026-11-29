@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.config.RabbitConfig;
 import org.codeit.sb06.team03.mopl.dto.WatchingSessionReadModel;
 import org.codeit.sb06.team03.mopl.enums.WatchType;
-import org.codeit.sb06.team03.mopl.image.service.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.image.service.ImageReplicaQueryService;
 import org.codeit.sb06.team03.mopl.profile.domain.ProfileReadModel;
 import org.codeit.sb06.team03.mopl.profile.service.ProfileQueryService;
 import org.codeit.sb06.team03.mopl.repository.WatchingSessionRepository;
@@ -32,7 +32,7 @@ public class WatchingSessionEventListener {
     private final WatchingSessionCommandService watchingSessionCommandService;
     private final LiveChatRoomCommandService liveChatRoomCommandService;
     private final ProfileQueryService profileQueryService;
-    private final ExternalImageQueryService externalImageQueryService;
+    private final ImageReplicaQueryService imageReplicaQueryService;
 
 
     @RabbitListener(queues = RabbitConfig.WATCHING_SESSION_DELETE_QUEUE)
@@ -63,7 +63,7 @@ public class WatchingSessionEventListener {
                 ProfileReadModel profile = profileQueryService.getProfileReadModel(watcherId);
                 String name = profile != null ? profile.name() : "Unknown User";
                 String imageKey = profile != null ? profile.imageKey() : null;
-                String profileImageUrl = externalImageQueryService.getPresignedUrl(imageKey);
+                String profileImageUrl = imageReplicaQueryService.getPresignedUrl(imageKey);
                 String destination = "/sub/contents/" + liveChatRoomId + "/watch";
 
                 SendPresenceMessageCommand sendPresenceMessageCommand =

@@ -14,7 +14,7 @@ import org.codeit.sb06.team03.mopl.event.ProfileUpdatedEvent;
 import org.codeit.sb06.team03.mopl.event.RoleUpdatedEvent;
 import org.codeit.sb06.team03.mopl.exception.user.*;
 import org.codeit.sb06.team03.mopl.repository.UserRepository;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.ImageReplicaQueryService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -49,7 +49,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final ImageCommandService imageCommandService;
-    private final ExternalImageQueryService imageQueryService;
+    private final ImageReplicaQueryService imageQueryService;
     private final ProfileImageCache profileImageCache;
     private final CognitoUserService cognitoUserService;
     private final ApplicationEventPublisher eventPublisher;
@@ -60,7 +60,7 @@ public class UserService {
     public UserService(
             UserRepository userRepository,
             ImageCommandService imageCommandService,
-            ExternalImageQueryService imageQueryService,
+            ImageReplicaQueryService imageQueryService,
             ProfileImageCache profileImageCache,
             CognitoUserService cognitoUserService,
             ApplicationEventPublisher eventPublisher,

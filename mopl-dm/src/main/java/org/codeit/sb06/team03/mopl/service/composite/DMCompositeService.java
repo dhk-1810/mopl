@@ -14,10 +14,10 @@ import org.codeit.sb06.team03.mopl.entity.DMChatRoomStat;
 import org.codeit.sb06.team03.mopl.entity.DMMessage;
 import org.codeit.sb06.team03.mopl.exception.DMChatRoomNotFoundException;
 import org.codeit.sb06.team03.mopl.service.application.*;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalUserQueryService;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalUserView;
+import org.codeit.sb06.team03.mopl.service.cqrs.UserReplicaQueryService;
+import org.codeit.sb06.team03.mopl.entity.cqrs.UserReplica;
 import org.codeit.sb06.team03.mopl.dto.request.MessageSendRequest;
-import org.codeit.sb06.team03.mopl.service.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.service.ImageReplicaQueryService;
 import org.codeit.sb06.team03.mopl.enums.SortDirection;
 import org.springframework.stereotype.Service;
 
@@ -33,8 +33,8 @@ public class DMCompositeService {
     private final DMChatRoomQueryService dmChatRoomQueryService;
     private final DMCommandService dmCommandService;
     private final DMQueryService dmQueryService;
-    private final ExternalUserQueryService externalUserQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final UserReplicaQueryService userReplicaQueryService;
+    private final ImageReplicaQueryService imageQueryService;
 
     public DMChatRoomDto createDMChatRoom(DMChatRoomCreateRequest request, UUID userId) {
         DMChatRoom dmChatRoom = dmChatRoomCommandService.create(userId, request.withUserId());
@@ -80,12 +80,12 @@ public class DMCompositeService {
             userIds.add(msg.getReceiverId());
         });
 
-        Map<UUID, ExternalUserView> profilesMap = externalUserQueryService.getProfiles(userIds);
+        Map<UUID, UserReplica> profilesMap = userReplicaQueryService.getProfiles(userIds);
         Map<UUID, UserSummary> userMap = profilesMap.entrySet().stream()
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
                         entry -> {
-                            ExternalUserView profile = entry.getValue();
+                            UserReplica profile = entry.getValue();
                             String url = imageQueryService.getPresignedUrl(profile.getProfileImageKey());
                             return new UserSummary(profile.getId(), profile.getName(), url);
                         }
@@ -150,12 +150,12 @@ public class DMCompositeService {
         Set<UUID> userIds = page.stream()
                 .flatMap(msg -> Stream.of(msg.getSenderId(), msg.getReceiverId()))
                 .collect(Collectors.toSet());
-        Map<UUID, ExternalUserView> profilesMap = externalUserQueryService.getProfiles(userIds);
+        Map<UUID, UserReplica> profilesMap = userReplicaQueryService.getProfiles(userIds);
         Map<UUID, UserSummary> userMap = profilesMap.entrySet().stream()
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
                         entry -> {
-                            ExternalUserView profile = entry.getValue();
+                            UserReplica profile = entry.getValue();
                             String url = imageQueryService.getPresignedUrl(profile.getProfileImageKey());
                             return new UserSummary(profile.getId(), profile.getName(), url);
                         }
@@ -193,7 +193,7 @@ public class DMCompositeService {
 
     private DMChatRoomDto toDMChatRoomDto(DMChatRoom dmChatRoom, UUID userId, Optional<DMMessage> dmMessage) {
         UUID withUserId = dmChatRoom.getOtherParticipant(userId);
-        ExternalUserView withProfile = externalUserQueryService.getProfile(withUserId);
+        UserReplica withProfile = userReplicaQueryService.getProfile(withUserId);
         String withName = "Unknown User";
         String withImageKey = null;
         if (withProfile != null) {
@@ -205,7 +205,7 @@ public class DMCompositeService {
 
         DirectMessageDto latestMessage = dmMessage
                 .map(msg -> {
-                    ExternalUserView myProfile = externalUserQueryService.getProfile(userId);
+                    UserReplica myProfile = userReplicaQueryService.getProfile(userId);
                     String myName = "Unknown User";
                     String myImageKey = null;
                     if (myProfile != null) {

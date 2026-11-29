@@ -4,15 +4,15 @@ import lombok.RequiredArgsConstructor;
 import org.codeit.sb06.team03.mopl.dto.UserSummary;
 import org.codeit.sb06.team03.mopl.enums.SortReviewBy;
 import org.codeit.sb06.team03.mopl.service.application.*;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalUserQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.UserReplicaQueryService;
 import org.codeit.sb06.team03.mopl.entity.Review;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalUserView;
+import org.codeit.sb06.team03.mopl.entity.cqrs.UserReplica;
 import org.codeit.sb06.team03.mopl.dto.request.CursorRequestReviewDto;
 import org.codeit.sb06.team03.mopl.dto.response.CursorResponseReviewDto;
 import org.codeit.sb06.team03.mopl.dto.request.ReviewCreateRequest;
 import org.codeit.sb06.team03.mopl.dto.response.ReviewDto;
 import org.codeit.sb06.team03.mopl.dto.request.ReviewUpdateRequest;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.ImageReplicaQueryService;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 
@@ -27,8 +27,8 @@ public class ReviewCompositeService {
 
     private final ReviewCommandService reviewCommandService;
     private final ReviewQueryService reviewQueryService;
-    private final ExternalUserQueryService externalUserQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final UserReplicaQueryService userReplicaQueryService;
+    private final ImageReplicaQueryService imageQueryService;
 
     public ReviewDto createReview(ReviewCreateRequest request, UUID authorId) {
         Review review = reviewCommandService.create(request, authorId);
@@ -66,10 +66,10 @@ public class ReviewCompositeService {
                 .distinct()
                 .toList();
 
-        Map<UUID, ExternalUserView> userMap = externalUserQueryService.getProfiles(authorIds);
+        Map<UUID, UserReplica> userMap = userReplicaQueryService.getProfiles(authorIds);
 
         List<String> imageKeys = userMap.values().stream()
-                .map(ExternalUserView::getProfileImageKey)
+                .map(UserReplica::getProfileImageKey)
                 .filter(key -> key != null && !key.isBlank())
                 .distinct()
                 .toList();
@@ -79,7 +79,7 @@ public class ReviewCompositeService {
         List<ReviewDto> data = reviews.stream()
                 .map(review -> {
                     UUID authorId = review.getAuthorId();
-                    ExternalUserView profile = userMap.get(authorId);
+                    UserReplica profile = userMap.get(authorId);
                     String name = profile != null ? profile.getName() : "Unknown User";
                     String imageKey = profile != null ? profile.getProfileImageKey() : null;
                     String profileUrl = imageKey != null ? urlMap.get(imageKey) : null;
@@ -121,7 +121,7 @@ public class ReviewCompositeService {
 
 
     private ReviewDto getReviewDto(UUID authorId, Review review) {
-        ExternalUserView profile = externalUserQueryService.getProfile(authorId);
+        UserReplica profile = userReplicaQueryService.getProfile(authorId);
         String name = "Unknown User";
         String imageKey = null;
         if (profile != null) {

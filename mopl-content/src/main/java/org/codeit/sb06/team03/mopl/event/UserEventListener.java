@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.config.KafkaConfig;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalUserView;
-import org.codeit.sb06.team03.mopl.repository.ExternalUserViewRepository;
+import org.codeit.sb06.team03.mopl.entity.cqrs.UserReplica;
+import org.codeit.sb06.team03.mopl.repository.UserReplicaRepository;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserEventListener {
 
-    private final ExternalUserViewRepository externalUserViewRepository;
+    private final UserReplicaRepository userReplicaRepository;
     private final ObjectMapper objectMapper;
 
     @KafkaListener(topics = KafkaConfig.TOPIC_USER_PROFILE_EVENTS, groupId = "content-profile-group")
@@ -25,13 +25,13 @@ public class UserEventListener {
         try {
             ProfileKafkaEvent event = objectMapper.readValue(payload, ProfileKafkaEvent.class);
             if ("CREATED".equals(event.eventType())) {
-                ExternalUserView userView = ExternalUserView.create(event.userId(), event.name(), event.imageKey());
-                externalUserViewRepository.save(userView);
+                UserReplica userView = UserReplica.create(event.userId(), event.name(), event.imageKey());
+                userReplicaRepository.save(userView);
             } else if ("UPDATED".equals(event.eventType())) {
-                ExternalUserView userView = externalUserViewRepository.findById(event.userId())
-                        .orElseGet(() -> ExternalUserView.create(event.userId(), event.name(), event.imageKey()));
+                UserReplica userView = userReplicaRepository.findById(event.userId())
+                        .orElseGet(() -> UserReplica.create(event.userId(), event.name(), event.imageKey()));
                 userView.update(event.name(), event.imageKey());
-                externalUserViewRepository.save(userView);
+                userReplicaRepository.save(userView);
             }
         } catch (Exception e) {
             log.error("Failed to process ProfileKafkaEvent in mopl-content: {}", e.getMessage(), e);

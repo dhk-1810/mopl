@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.config.RabbitConfig;
 import org.codeit.sb06.team03.mopl.dto.response.NotificationDto;
 import org.codeit.sb06.team03.mopl.enums.NotificationLevel;
-import org.codeit.sb06.team03.mopl.service.application.ExternalUserCommandService;
+import org.codeit.sb06.team03.mopl.service.application.UserReplicaCommandService;
 import org.codeit.sb06.team03.mopl.service.application.NotificationCommandService;
 import org.codeit.sb06.team03.mopl.sse.service.SseService;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -20,7 +20,7 @@ public class UserEventListener {
 
     private final NotificationCommandService notificationCommandService;
     private final SseService sseService;
-    private final ExternalUserCommandService externalUserCommandService;
+    private final UserReplicaCommandService userReplicaCommandService;
     private final ObjectMapper objectMapper;
 
     private static final String EVENT_NAME = "notifications";
@@ -75,7 +75,7 @@ public class UserEventListener {
         try {
             ProfileKafkaEvent event = objectMapper.readValue(payload, ProfileKafkaEvent.class);
             if (event.userId() != null) {
-                externalUserCommandService.createOrUpdateProfile(event.userId(), event.name(), event.imageKey());
+                userReplicaCommandService.createOrUpdateProfile(event.userId(), event.name(), event.imageKey());
             }
         } catch (Exception e) {
             log.error("Failed to process ProfileKafkaEvent in mopl-notification: {}", e.getMessage(), e);

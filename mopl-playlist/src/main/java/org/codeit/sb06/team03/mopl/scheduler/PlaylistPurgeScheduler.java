@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.repository.CurationRepository;
 import org.codeit.sb06.team03.mopl.repository.PlaylistRepository;
-import org.codeit.sb06.team03.mopl.repository.cqrs.ExternalContentViewRepository;
+import org.codeit.sb06.team03.mopl.repository.cqrs.ContentReplicaRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +19,7 @@ public class PlaylistPurgeScheduler {
 
     private final CurationRepository curationRepository;
     private final PlaylistRepository playlistRepository;
-    private final ExternalContentViewRepository externalContentViewRepository;
+    private final ContentReplicaRepository contentReplicaRepository;
 
     // 보관 주기: 7일
     private static final Duration RETENTION_PERIOD = Duration.ofDays(7);
@@ -33,7 +33,7 @@ public class PlaylistPurgeScheduler {
         try {
             int purgedCurations = curationRepository.purgeDeletedBefore(threshold);
             int purgedPlaylists = playlistRepository.purgeDeletedBefore(threshold);
-            int purgedViews = externalContentViewRepository.purgeDeletedBefore(threshold);
+            int purgedViews = contentReplicaRepository.purgeDeletedBefore(threshold);
 
             log.info("[Playlist Purge] Completed successfully. Purged curations: {}, playlists: {}, views: {}",
                     purgedCurations, purgedPlaylists, purgedViews);

@@ -5,8 +5,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.config.KafkaConfig;
 import org.codeit.sb06.team03.mopl.enums.ContentType;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalContentView;
-import org.codeit.sb06.team03.mopl.repository.cqrs.ExternalContentViewRepository;
+import org.codeit.sb06.team03.mopl.entity.cqrs.ContentReplica;
+import org.codeit.sb06.team03.mopl.repository.cqrs.ContentReplicaRepository;
 import org.codeit.sb06.team03.mopl.service.application.InboxService;
 import org.codeit.sb06.team03.mopl.service.application.PlaylistCommandService;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -23,7 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ContentEventListener {
 
-    private final ExternalContentViewRepository externalContentViewRepository;
+    private final ContentReplicaRepository contentReplicaRepository;
     private final PlaylistCommandService playlistCommandService;
     private final InboxService inboxService;
     private final ObjectMapper objectMapper;
@@ -45,8 +45,8 @@ public class ContentEventListener {
         log.info("Received ContentUpdatedEvent from Kafka in mopl-playlist: {}", payload);
         try {
             ContentUpdatedEvent event = objectMapper.readValue(payload, ContentUpdatedEvent.class);
-            ExternalContentView contentView = externalContentViewRepository.findById(event.contentId())
-                    .orElseGet(() -> ExternalContentView.create(
+            ContentReplica contentView = contentReplicaRepository.findById(event.contentId())
+                    .orElseGet(() -> ContentReplica.create(
                             event.contentId(),
                             ContentType.valueOf(event.type()),
                             event.title(),
@@ -66,10 +66,10 @@ public class ContentEventListener {
                     event.reviewCount(),
                     event.watcherCount()
             );
-            externalContentViewRepository.save(contentView);
-            log.info("Successfully updated ExternalContentView in mopl-playlist for contentId: {}", event.contentId());
+            contentReplicaRepository.save(contentView);
+            log.info("Successfully updated ContentReplica in mopl-playlist for contentId: {}", event.contentId());
         } catch (Exception e) {
-            log.error("Failed to update ExternalContentView from Kafka payload: {}", payload, e);
+            log.error("Failed to update ContentReplica from Kafka payload: {}", payload, e);
         }
     }
 
@@ -151,7 +151,7 @@ public class ContentEventListener {
         try {
             // 1. 플레이리스트 연관 항목 및 CQRS View 논리 삭제 (Soft Delete: deleted_at = NOW())
             playlistCommandService.deleteCurationByContentId(event.contentId());
-            externalContentViewRepository.deleteById(event.contentId());
+            contentReplicaRepository.deleteById(event.contentId());
 
             // 2. Inbox 테이블에 성공 처리 기록
             inboxService.recordProcessed(messageId, "CONTENT_SAGA", "SUCCESS", event.toString());
@@ -178,8 +178,8 @@ public class ContentEventListener {
         try {
             // RDB에서 Soft Delete 원복 (deleted_at = NULL)
             playlistCommandService.restoreCurationByContentId(event.contentId());
-            externalContentViewRepository.restoreById(event.contentId());
-            log.info("Restored curations and ExternalContentView for contentId: {} (SagaId: {})", event.contentId(), event.sagaId());
+            contentReplicaRepository.restoreById(event.contentId());
+            log.info("Restored curations and ContentReplica for contentId: {} (SagaId: {})", event.contentId(), event.sagaId());
 
             inboxService.recordProcessed(messageId, "CONTENT_SAGA_COMPENSATE", "ContentDeletionSagaEvent", event.toString());
             log.info("Successfully completed saga compensation in playlist for sagaId: {}", event.sagaId());

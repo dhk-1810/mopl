@@ -3,7 +3,7 @@ package org.codeit.sb06.team03.mopl.controller;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.dto.request.LiveChatRoomSendRequest;
-import org.codeit.sb06.team03.mopl.image.service.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.image.service.ImageReplicaQueryService;
 import org.codeit.sb06.team03.mopl.profile.domain.ProfileReadModel;
 import org.codeit.sb06.team03.mopl.profile.service.ProfileQueryService;
 import org.codeit.sb06.team03.mopl.service.application.LiveChatRoomCommandService;
@@ -24,7 +24,7 @@ public class LiveChatRoomWebSocketController {
 
     private final LiveChatRoomCommandService liveChatRoomCommandService;
     private final ProfileQueryService profileQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final ImageReplicaQueryService imageQueryService;
 
     @MessageMapping("/contents/{contentId}/chat")
     public void pubMessage(

@@ -14,7 +14,7 @@ import org.codeit.sb06.team03.mopl.service.saga.ContentDeletionSagaStrategy;
 import org.codeit.sb06.team03.mopl.config.RabbitConfig;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.codeit.sb06.team03.mopl.event.ImageUploadEvent;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.ImageReplicaQueryService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -35,7 +35,7 @@ public class ContentCompositeService {
 
     private final ContentCommandService contentCommandService;
     private final ContentQueryService contentQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final ImageReplicaQueryService imageQueryService;
     private final S3Service s3Service;
     private final RabbitTemplate rabbitTemplate;
 

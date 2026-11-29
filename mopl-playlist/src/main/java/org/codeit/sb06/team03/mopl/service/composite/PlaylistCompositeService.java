@@ -12,13 +12,13 @@ import org.codeit.sb06.team03.mopl.dto.response.CursorResponsePlaylistDto;
 import org.codeit.sb06.team03.mopl.dto.response.PlaylistDto;
 import org.codeit.sb06.team03.mopl.dto.response.ContentDto;
 import org.codeit.sb06.team03.mopl.entity.Playlist;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalContentView;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalUserView;
-import org.codeit.sb06.team03.mopl.repository.cqrs.ExternalContentViewRepository;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.entity.cqrs.ContentReplica;
+import org.codeit.sb06.team03.mopl.entity.cqrs.UserReplica;
+import org.codeit.sb06.team03.mopl.repository.cqrs.ContentReplicaRepository;
+import org.codeit.sb06.team03.mopl.service.cqrs.ImageReplicaQueryService;
 import org.codeit.sb06.team03.mopl.service.application.PlaylistCommandService;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalContentQueryService;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalUserQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.ContentReplicaQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.UserReplicaQueryService;
 import org.codeit.sb06.team03.mopl.service.PlaylistQueryService;
 import org.codeit.sb06.team03.mopl.exception.ContentNotFoundException;
 import org.codeit.sb06.team03.mopl.client.ContentGrpcClient;
@@ -35,9 +35,9 @@ public class PlaylistCompositeService {
 
     private final PlaylistCommandService playlistCommandService;
     private final PlaylistQueryService playlistQueryService;
-    private final ExternalUserQueryService externalUserQueryService;
-    private final ExternalContentQueryService externalContentQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final UserReplicaQueryService userReplicaQueryService;
+    private final ContentReplicaQueryService contentReplicaQueryService;
+    private final ImageReplicaQueryService imageQueryService;
 
     public PlaylistDto createPlaylist(PlaylistCreateRequest request, UUID ownerId) {
         Playlist playlist = playlistCommandService.create(request.title(), request.description(), ownerId);
@@ -51,7 +51,7 @@ public class PlaylistCompositeService {
         List<PlaylistReadModel> readModels = slice.getContent();
 
         List<UUID> ownerIds = readModels.stream().map(PlaylistReadModel::ownerId).toList();
-        Map<UUID, ExternalUserView> ownersMap = externalUserQueryService.getProfiles(ownerIds);
+        Map<UUID, UserReplica> ownersMap = userReplicaQueryService.getProfiles(ownerIds);
         Map<UUID, UserSummary> owners = ownerIds.stream().distinct()
                 .collect(Collectors.toMap(
                         id -> id,
@@ -69,10 +69,10 @@ public class PlaylistCompositeService {
                 .flatMap(Collection::stream)
                 .collect(Collectors.toSet());
 
-        List<ExternalContentView> contentViews = externalContentQueryService.getContents(allContentIds);
+        List<ContentReplica> contentViews = contentReplicaQueryService.getContents(allContentIds);
 
         List<String> s3Keys = contentViews.stream()
-                .map(ExternalContentView::getThumbnailKey)
+                .map(ContentReplica::getThumbnailKey)
                 .filter(key -> key != null && !key.startsWith("http://") && !key.startsWith("https://"))
                 .toList();
         Map<String, String> urls = imageQueryService.getPresignedUrls(s3Keys);
@@ -171,7 +171,7 @@ public class PlaylistCompositeService {
     }
 
     public void addContentToPlaylist(UUID playlistId, UUID contentId, UUID ownerId) {
-        ExternalContentView content = externalContentQueryService.getContent(contentId);
+        ContentReplica content = contentReplicaQueryService.getContent(contentId);
         if (content == null) {
             throw new ContentNotFoundException(contentId);
         }
@@ -197,10 +197,10 @@ public class PlaylistCompositeService {
             return Collections.emptyList();
         }
 
-        List<ExternalContentView> contentViews = externalContentQueryService.getContents(contentIds);
+        List<ContentReplica> contentViews = contentReplicaQueryService.getContents(contentIds);
 
         List<String> s3Keys = contentViews.stream()
-                .map(ExternalContentView::getThumbnailKey)
+                .map(ContentReplica::getThumbnailKey)
                 .filter(key -> key != null && !key.startsWith("http://") && !key.startsWith("https://"))
                 .toList();
         Map<String, String> urls = imageQueryService.getPresignedUrls(s3Keys);
@@ -237,11 +237,11 @@ public class PlaylistCompositeService {
     }
 
     private UserSummary getUserSummary(UUID ownerId) {
-        ExternalUserView ownerProfile = externalUserQueryService.getProfile(ownerId);
+        UserReplica ownerProfile = userReplicaQueryService.getProfile(ownerId);
         return getUserSummary(ownerProfile, ownerId);
     }
 
-    private UserSummary getUserSummary(ExternalUserView ownerProfile, UUID ownerId) {
+    private UserSummary getUserSummary(UserReplica ownerProfile, UUID ownerId) {
         String ownerName = "Unknown User";
         String ownerUrl = null;
         if (ownerProfile != null) {

@@ -6,8 +6,8 @@ import org.codeit.sb06.team03.mopl.dto.response.WatchingSessionDto;
 import org.codeit.sb06.team03.mopl.enums.SortDirection;
 import org.codeit.sb06.team03.mopl.dto.response.CursorResponseWatchingSessionDto;
 import org.codeit.sb06.team03.mopl.dto.request.CursorWatchingSessionRequest;
-import org.codeit.sb06.team03.mopl.image.service.ExternalImageQueryService;
-import org.codeit.sb06.team03.mopl.profile.domain.entity.ExternalProfileView;
+import org.codeit.sb06.team03.mopl.image.service.ImageReplicaQueryService;
+import org.codeit.sb06.team03.mopl.profile.domain.entity.UserReplica;
 import org.codeit.sb06.team03.mopl.profile.domain.ProfileReadModel;
 import org.codeit.sb06.team03.mopl.profile.service.ProfileQueryService;
 import org.codeit.sb06.team03.mopl.dto.WatchingSessionReadModel;
@@ -26,7 +26,7 @@ public class WatchingSessionCompositeService {
 
     private final WatchingSessionQueryService watchingSessionQueryService;
     private final ProfileQueryService profileQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final ImageReplicaQueryService imageQueryService;
     private final org.codeit.sb06.team03.mopl.client.ContentGrpcClient contentGrpcClient;
 
     public WatchingSessionDto getByWatcherId(UUID watcherId) {
@@ -55,7 +55,7 @@ public class WatchingSessionCompositeService {
         if (request.watcherNameLike() != null && !request.watcherNameLike().isBlank()) {
             filteredWatcherIds = profileQueryService.loadByNameContaining(request.watcherNameLike())
                     .stream()
-                    .map(ExternalProfileView::getAccountId)
+                    .map(UserReplica::getAccountId)
                     .toList();
         }
 

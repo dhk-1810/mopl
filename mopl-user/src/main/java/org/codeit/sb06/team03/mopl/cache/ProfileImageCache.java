@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.codeit.sb06.team03.mopl.entity.User;
 import org.codeit.sb06.team03.mopl.exception.user.UserNotFoundException;
 import org.codeit.sb06.team03.mopl.repository.UserRepository;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.ImageReplicaQueryService;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +16,7 @@ import java.util.UUID;
 public class ProfileImageCache {
 
     private final StringRedisTemplate redisTemplate;
-    private final ExternalImageQueryService imageQueryService;
+    private final ImageReplicaQueryService imageQueryService;
     private final UserRepository userRepository;
 
     private static final String CACHE_KEY_PREFIX = "mopl:profile:image-url:";

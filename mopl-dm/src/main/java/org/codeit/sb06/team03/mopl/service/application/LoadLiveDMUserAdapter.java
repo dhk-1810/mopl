@@ -1,9 +1,9 @@
 package org.codeit.sb06.team03.mopl.service.application;
 
 import lombok.RequiredArgsConstructor;
-import org.codeit.sb06.team03.mopl.service.cqrs.ExternalUserQueryService;
-import org.codeit.sb06.team03.mopl.entity.cqrs.ExternalUserView;
-import org.codeit.sb06.team03.mopl.service.ExternalImageQueryService;
+import org.codeit.sb06.team03.mopl.service.cqrs.UserReplicaQueryService;
+import org.codeit.sb06.team03.mopl.entity.cqrs.UserReplica;
+import org.codeit.sb06.team03.mopl.service.ImageReplicaQueryService;
 import org.codeit.sb06.team03.mopl.dto.UserSummary;
 import org.springframework.stereotype.Component;
 
@@ -13,11 +13,11 @@ import java.util.UUID;
 @Component
 public class LoadLiveDMUserAdapter {
 
-    private final ExternalUserQueryService externalUserQueryService;
-    private final ExternalImageQueryService imageQueryService;
+    private final UserReplicaQueryService userReplicaQueryService;
+    private final ImageReplicaQueryService imageQueryService;
 
     public UserSummary findByUserId(UUID userId) {
-        ExternalUserView profile = externalUserQueryService.getProfile(userId);
+        UserReplica profile = userReplicaQueryService.getProfile(userId);
         String name = "Unknown User";
         String imageKey = null;
         if (profile != null) {

@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.codeit.sb06.team03.mopl.client.UserGrpcClient;
 import org.codeit.sb06.team03.mopl.profile.domain.ProfileReadModel;
-import org.codeit.sb06.team03.mopl.profile.domain.entity.ExternalProfileView;
-import org.codeit.sb06.team03.mopl.profile.repository.ExternalProfileRepository;
+import org.codeit.sb06.team03.mopl.profile.domain.entity.UserReplica;
+import org.codeit.sb06.team03.mopl.profile.repository.UserReplicaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class ProfileQueryService {
 
-    private final ExternalProfileRepository profileRepository;
+    private final UserReplicaRepository profileRepository;
     private final UserGrpcClient userGrpcClient;
 
     public ProfileReadModel getProfileReadModel(UUID id) {
@@ -34,7 +34,7 @@ public class ProfileQueryService {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
-        List<ExternalProfileView> list = profileRepository.findByAccountIdIn(ids);
+        List<UserReplica> list = profileRepository.findByAccountIdIn(ids);
         Map<UUID, ProfileReadModel> result = list.stream()
                 .map(ProfileReadModel::from)
                 .collect(Collectors.toMap(
@@ -53,7 +53,7 @@ public class ProfileQueryService {
         return result;
     }
 
-    public List<ExternalProfileView> loadByNameContaining(String name) {
+    public List<UserReplica> loadByNameContaining(String name) {
         return profileRepository.findByNameContaining(name);
     }
 
