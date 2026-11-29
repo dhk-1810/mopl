@@ -10,4 +10,5 @@ include 'mopl-notification'
 include 'mopl-batch'
 include 'mopl-live-chat'
 include 'mopl-proto'
+include 'mopl-security'
 

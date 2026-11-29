@@ -51,6 +51,9 @@ mopl:
       access-key: ${AWS_ACCESS_KEY}
       secret-key: ${AWS_SECRET_KEY}
       signature-duration-in-hours: 1 # Presigned URL 유효기간
+  jwt:
+    jwk-set-uri: ${COGNITO_JWK_SET_URI:https://cognito-idp.${AWS_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}/.well-known/jwks.json}
+    issuer: ${COGNITO_ISSUER:https://cognito-idp.${AWS_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}}
 
 management:
   endpoints:

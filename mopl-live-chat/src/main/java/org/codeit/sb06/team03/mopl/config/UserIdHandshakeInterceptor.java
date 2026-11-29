@@ -1,29 +1,36 @@
 package org.codeit.sb06.team03.mopl.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.codeit.sb06.team03.mopl.security.CognitoJwtVerifier;
+import org.codeit.sb06.team03.mopl.security.VerifiedJwtUser;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
+import org.springframework.util.StringUtils;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.Base64;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * WebSocket Upgrade HTTP 요청에서 Gateway가 주입한 X-User-Id 헤더 또는 Query Param/Token을
- * WebSocket 세션 attributes에 저장한다.
+ * WebSocket Upgrade HTTP 요청에서 Cognito JWT를 RS256 JWKS로 직접 검증하고
+ * 검증된 userId(sub)만 WebSocket 세션 attributes에 저장한다.
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class UserIdHandshakeInterceptor implements HandshakeInterceptor {
 
     public static final String USER_ID_ATTR = "X-User-Id";
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final List<String> TOKEN_KEYS = List.of("token", "access_token", "accessToken");
+
+    private final CognitoJwtVerifier cognitoJwtVerifier;
 
     @Override
     public boolean beforeHandshake(
@@ -32,51 +39,54 @@ public class UserIdHandshakeInterceptor implements HandshakeInterceptor {
             WebSocketHandler wsHandler,
             Map<String, Object> attributes
     ) {
-        String userId = request.getHeaders().getFirst(USER_ID_ATTR);
-        if (userId == null || userId.isBlank()) {
-            try {
-                MultiValueMap<String, String> queryParams = UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams();
-                userId = queryParams.getFirst("X-User-Id");
-                if (userId == null) userId = queryParams.getFirst("userId");
-                if (userId == null) userId = queryParams.getFirst("user-id");
-                if (userId == null) {
-                    String token = queryParams.getFirst("token");
-                    if (token == null) token = queryParams.getFirst("access_token");
-                    if (token == null) token = queryParams.getFirst("accessToken");
-                    if (token != null) {
-                        userId = extractUserIdFromJwt(token);
-                    }
-                }
-            } catch (Exception e) {
-                log.debug("Error parsing query params during handshake: {}", e.getMessage());
-            }
-        }
+        String token = resolveToken(request);
+        Optional<VerifiedJwtUser> verified = cognitoJwtVerifier.verify(token);
 
-        if (userId != null && !userId.isBlank()) {
+        if (verified.isPresent()) {
+            String userId = verified.get().userId().toString();
             attributes.put(USER_ID_ATTR, userId);
-            log.debug("WebSocket handshake resolved userId: {}", userId);
+            log.debug("WebSocket handshake verified JWT userId: {}", userId);
         } else {
-            log.warn("WebSocket handshake: userId missing from upgrade request headers/query");
+            log.debug("WebSocket handshake: no valid JWT in upgrade request (STOMP CONNECT will verify)");
         }
         return true;
     }
 
-    public static String extractUserIdFromJwt(String token) {
+    private String resolveToken(ServerHttpRequest request) {
+        String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+
         try {
-            if (token.startsWith("Bearer ")) {
-                token = token.substring(7);
-            }
-            String[] parts = token.split("\\.");
-            if (parts.length >= 2) {
-                byte[] bytes = Base64.getUrlDecoder().decode(parts[1]);
-                JsonNode node = OBJECT_MAPPER.readTree(bytes);
-                if (node.has("sub")) {
-                    return node.get("sub").asText();
+            MultiValueMap<String, String> queryParams = UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams();
+            for (String key : TOKEN_KEYS) {
+                String value = queryParams.getFirst(key);
+                if (StringUtils.hasText(value)) {
+                    return value;
                 }
             }
         } catch (Exception e) {
-            log.debug("Failed to extract sub from JWT token: {}", e.getMessage());
+            log.debug("Error parsing query params during handshake: {}", e.getMessage());
         }
+
+        List<String> cookieHeaders = request.getHeaders().get(HttpHeaders.COOKIE);
+        if (cookieHeaders != null) {
+            for (String header : cookieHeaders) {
+                for (String part : header.split(";")) {
+                    String trimmed = part.trim();
+                    int idx = trimmed.indexOf('=');
+                    if (idx > 0) {
+                        String name = trimmed.substring(0, idx).trim();
+                        String value = trimmed.substring(idx + 1).trim();
+                        if (TOKEN_KEYS.contains(name) && StringUtils.hasText(value)) {
+                            return value;
+                        }
+                    }
+                }
+            }
+        }
+
         return null;
     }
 

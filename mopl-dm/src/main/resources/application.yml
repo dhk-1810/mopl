@@ -55,3 +55,8 @@ grpc:
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
+mopl:
+  jwt:
+    jwk-set-uri: ${COGNITO_JWK_SET_URI:https://cognito-idp.${AWS_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}/.well-known/jwks.json}
+    issuer: ${COGNITO_ISSUER:https://cognito-idp.${AWS_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}}
+

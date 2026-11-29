@@ -17,6 +17,7 @@ COPY mopl-playlist/build.gradle mopl-playlist/
 COPY mopl-user/build.gradle mopl-user/
 COPY mopl-live-chat/build.gradle mopl-live-chat/
 COPY mopl-proto/build.gradle mopl-proto/
+COPY mopl-security/build.gradle mopl-security/
 
 # 의존성 다운로드 캐싱
 RUN chmod +x ./gradlew && ./gradlew :mopl-image:dependencies --no-daemon

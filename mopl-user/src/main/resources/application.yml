@@ -98,6 +98,9 @@ mopl:
     email: ${ADMIN_EMAIL:admin@mopl.com}
     name: ${ADMIN_NAME:admin}
     password: ${ADMIN_PASSWORD:Password1!}
+  jwt:
+    jwk-set-uri: ${COGNITO_JWK_SET_URI:https://cognito-idp.${AWS_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}/.well-known/jwks.json}
+    issuer: ${COGNITO_ISSUER:https://cognito-idp.${AWS_REGION:ap-northeast-2}.amazonaws.com/${COGNITO_USER_POOL_ID:}}
 
 
 management:

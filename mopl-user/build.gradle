@@ -13,6 +13,7 @@ dependencies {
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
     implementation "io.github.openfeign.querydsl:querydsl-jpa-spring:${querydslVersion}"
     implementation project(':mopl-proto')
+    implementation project(':mopl-security')
     implementation "net.devh:grpc-server-spring-boot-starter:${grpcSpringBootVersion}"
     implementation "net.devh:grpc-client-spring-boot-starter:${grpcSpringBootVersion}"
 

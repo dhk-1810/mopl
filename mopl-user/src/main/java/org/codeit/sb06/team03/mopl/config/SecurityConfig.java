@@ -2,9 +2,9 @@ package org.codeit.sb06.team03.mopl.config;
 
 import lombok.RequiredArgsConstructor;
 import org.codeit.sb06.team03.mopl.enums.Role;
+import org.codeit.sb06.team03.mopl.security.CognitoJwtAuthenticationFilter;
 import org.codeit.sb06.team03.mopl.security.MoplAccessDeniedHandler;
 import org.codeit.sb06.team03.mopl.security.MoplAuthenticationEntryPoint;
-import org.codeit.sb06.team03.mopl.security.UserHeaderAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,7 +28,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(
             HttpSecurity http,
-            UserHeaderAuthenticationFilter userHeaderAuthenticationFilter,
+            CognitoJwtAuthenticationFilter cognitoJwtAuthenticationFilter,
             MoplAuthenticationEntryPoint authenticationEntryPoint,
             MoplAccessDeniedHandler accessDeniedHandler
     ) throws Exception {
@@ -45,7 +45,7 @@ public class SecurityConfig {
                 )
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(userHeaderAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(cognitoJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
