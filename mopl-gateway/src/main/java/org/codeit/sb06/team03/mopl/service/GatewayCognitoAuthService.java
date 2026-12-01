@@ -215,6 +215,10 @@ public class GatewayCognitoAuthService {
     }
 
     public Mono<CognitoAuthResult> exchangeAuthorizationCode(String code) {
+        return exchangeAuthorizationCode(code, null);
+    }
+
+    public Mono<CognitoAuthResult> exchangeAuthorizationCode(String code, String provider) { // TODO
         MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
         formData.add("grant_type", "authorization_code");
         formData.add("client_id", cognitoProperties.clientId());
@@ -233,25 +237,28 @@ public class GatewayCognitoAuthService {
                 .body(BodyInserters.fromFormData(formData))
                 .retrieve()
                 .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
-                .map(body -> {
+                .flatMap(body -> {
                     String accessToken = asString(body.get("access_token"));
                     String idToken = asString(body.get("id_token"));
                     String refreshToken = asString(body.get("refresh_token"));
                     if (!StringUtils.hasText(accessToken)) {
-                        throw new IllegalStateException("Cognito OAuth2 token exchange did not return an access_token");
+                        return Mono.error(new IllegalStateException("Cognito OAuth2 token exchange did not return an access_token"));
                     }
-                    return toAuthResult(accessToken, idToken, refreshToken);
-                })
-                .flatMap(authResult -> syncOAuthUserNonBlocking(authResult.jwtDto().userDto())
-                        .thenReturn(authResult));
+                    CognitoAuthResult authResult = toAuthResult(accessToken, idToken, refreshToken);
+                    String resolvedProvider = resolveProviderForSync(provider, idToken);
+                    return syncOAuthUserNonBlocking(authResult.jwtDto().userDto(), resolvedProvider)
+                            .thenReturn(authResult);
+                });
     }
 
-    private Mono<Void> syncOAuthUserNonBlocking(GatewayUserDto userDto) {
-        Map<String, Object> payload = Map.of(
-                "id", userDto.id().toString(),
-                "email", userDto.email(),
-                "name", userDto.name()
-        );
+    private Mono<Void> syncOAuthUserNonBlocking(GatewayUserDto userDto, String provider) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("id", userDto.id().toString());
+        payload.put("email", userDto.email());
+        payload.put("name", userDto.name());
+        if (StringUtils.hasText(provider)) {
+            payload.put("provider", provider);
+        }
 
         return webClient.post()
                 .uri(userServiceUrl + "/api/users/internal/oauth-sync")
@@ -261,13 +268,35 @@ public class GatewayCognitoAuthService {
                 .retrieve()
                 .toBodilessEntity()
                 .timeout(OAUTH_SYNC_TIMEOUT)
-                .doOnSuccess(res -> log.info("Synced OAuth user to mopl-user: id={}, email={}", userDto.id(), userDto.email()))
+                .doOnSuccess(res -> log.info("Synced OAuth user to mopl-user: id={}, email={}, provider={}",
+                        userDto.id(), userDto.email(), provider))
                 .onErrorResume(e -> {
                     log.warn("Non-blocking OAuth user sync to mopl-user failed (login will proceed): id={}, reason={}",
                             userDto.id(), e.getMessage());
                     return Mono.empty();
                 })
                 .then();
+    }
+
+    private String resolveProviderForSync(String provider, String idToken) {
+        if (StringUtils.hasText(provider)) {
+            return provider.trim().toUpperCase();
+        }
+        JWTClaimsSet idClaims = parseClaimsQuietly(idToken);
+        if (idClaims == null) {
+            return null;
+        }
+        Object identitiesClaim = idClaims.getClaim("identities");
+        if (identitiesClaim instanceof List<?> identities && !identities.isEmpty()) {
+            Object first = identities.get(0);
+            if (first instanceof Map<?, ?> map) {
+                Object providerName = map.get("providerName");
+                if (providerName != null && StringUtils.hasText(providerName.toString())) {
+                    return providerName.toString().trim().toUpperCase();
+                }
+            }
+        }
+        return null;
     }
 
     private CognitoAuthResult toAuthResult(String accessToken, String idToken, String refreshToken) {

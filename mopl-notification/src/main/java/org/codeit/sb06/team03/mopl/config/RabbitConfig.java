@@ -24,6 +24,8 @@ public class RabbitConfig {
     public static final String USER_ROLE_UPDATED_ROUTING_KEY = "mopl.user.role-updated";
     public static final String USER_FOLLOWED_QUEUE = "mopl.notification.user-followed.queue";
     public static final String USER_FOLLOWED_ROUTING_KEY = "mopl.user.followed";
+    public static final String USER_ACCOUNT_LINKED_QUEUE = "mopl.notification.user-account-linked.queue";
+    public static final String USER_ACCOUNT_LINKED_ROUTING_KEY = "mopl.user.account-linked";
 
     public static final String DM_EXCHANGE = "mopl.dm.exchange";
     public static final String DM_NOTIFICATION_REQUIRED_QUEUE = "mopl.notification.dm-notification-required.queue";
@@ -86,6 +88,18 @@ public class RabbitConfig {
         return BindingBuilder.bind(userFollowedQueue())
                 .to(userExchange())
                 .with(USER_FOLLOWED_ROUTING_KEY);
+    }
+
+    @Bean
+    public Queue userAccountLinkedQueue() {
+        return new Queue(USER_ACCOUNT_LINKED_QUEUE, true);
+    }
+
+    @Bean
+    public Binding bindingUserAccountLinked() {
+        return BindingBuilder.bind(userAccountLinkedQueue())
+                .to(userExchange())
+                .with(USER_ACCOUNT_LINKED_ROUTING_KEY);
     }
 
 

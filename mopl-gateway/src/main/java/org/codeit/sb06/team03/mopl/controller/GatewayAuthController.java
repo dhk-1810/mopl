@@ -126,17 +126,11 @@ public class GatewayAuthController {
             ServerWebExchange exchange
     ) {
         try {
+            String normalizedProvider = provider != null ? provider.trim().toLowerCase() : "";
             String state = UUID.randomUUID().toString();
-            URI authorizationUri = authService.buildAuthorizationUri(provider, state);
+            URI authorizationUri = authService.buildAuthorizationUri(normalizedProvider, state);
 
-            ResponseCookie stateCookie = ResponseCookie.from(OAUTH2_STATE_COOKIE, state)
-                    .httpOnly(true)
-                    .secure(cognitoProperties.cookieSecure())
-                    .path("/")
-                    .sameSite("Lax")
-                    .maxAge(OAUTH2_STATE_MAX_AGE)
-                    .build();
-            exchange.getResponse().addCookie(stateCookie);
+            setOAuthStateCookie(exchange.getResponse(), state, normalizedProvider, false);
 
             return Mono.just(ResponseEntity.status(HttpStatus.FOUND)
                     .location(authorizationUri)
@@ -148,26 +142,46 @@ public class GatewayAuthController {
     }
 
     @GetMapping("/login/oauth2/code/cognito")
-    public Mono<ResponseEntity<Void>> handleOAuth2Callback(
+    public Mono<ResponseEntity<Void>> handleOAuth2Callback( // TODO
             @RequestParam(name = "code", required = false) String code,
             @RequestParam(name = "state", required = false) String state,
             @RequestParam(name = "error", required = false) String error,
+            @RequestParam(name = "error_description", required = false) String errorDescription,
             ServerWebExchange exchange
     ) {
-        String expectedState = getCookieValue(exchange.getRequest(), OAUTH2_STATE_COOKIE);
+        OAuth2StateCookie stateCookie = parseOAuthStateCookie(getCookieValue(exchange.getRequest(), OAUTH2_STATE_COOKIE));
         clearCookie(exchange.getResponse(), OAUTH2_STATE_COOKIE);
 
+        boolean stateMatches = stateCookie != null
+                && StringUtils.hasText(stateCookie.state())
+                && stateCookie.state().equals(state);
+
+        if (StringUtils.hasText(error)
+                && stateMatches
+                && !stateCookie.retried()
+                && StringUtils.hasText(stateCookie.provider())
+                && isCognitoPreSignUpLinkRetryableError(errorDescription)) {
+            log.info("Cognito PreSignUp account link returned first-attempt collision error; retrying OAuth2 once for provider={}",
+                    stateCookie.provider());
+            String retryState = UUID.randomUUID().toString();
+            URI retryUri = authService.buildAuthorizationUri(stateCookie.provider(), retryState);
+            setOAuthStateCookie(exchange.getResponse(), retryState, stateCookie.provider(), true);
+            return Mono.just(ResponseEntity.status(HttpStatus.FOUND)
+                    .location(retryUri)
+                    .build());
+        }
+
         if (StringUtils.hasText(error) || !StringUtils.hasText(code)) {
-            log.warn("Cognito OAuth2 callback returned error={} or empty code", error);
+            log.warn("Cognito OAuth2 callback returned error={}, errorDescription={} or empty code", error, errorDescription);
             return Mono.just(redirectTo("/sign-in"));
         }
 
-        if (!StringUtils.hasText(expectedState) || !expectedState.equals(state)) {
+        if (!stateMatches) {
             log.warn("Cognito OAuth2 callback state mismatch");
             return Mono.just(redirectTo("/sign-in"));
         }
 
-        return authService.exchangeAuthorizationCode(code)
+        return authService.exchangeAuthorizationCode(code, stateCookie.provider())
                 .map(result -> {
                     setAuthCookies(exchange.getResponse(), result.refreshToken(), result.cognitoUsername());
                     return redirectTo(cognitoProperties.resolvedRedirectAfterLogin());
@@ -177,6 +191,37 @@ public class GatewayAuthController {
                     clearAuthCookies(exchange.getResponse());
                     return Mono.just(redirectTo("/sign-in"));
                 });
+    }
+
+    private record OAuth2StateCookie(String state, String provider, boolean retried) {
+    }
+
+    private void setOAuthStateCookie(ServerHttpResponse response, String state, String provider, boolean retried) {
+        String cookieValue = state + "|" + (provider != null ? provider : "") + "|" + (retried ? "1" : "0");
+        ResponseCookie stateCookie = ResponseCookie.from(OAUTH2_STATE_COOKIE, cookieValue)
+                .httpOnly(true)
+                .secure(cognitoProperties.cookieSecure())
+                .path("/")
+                .sameSite("Lax")
+                .maxAge(OAUTH2_STATE_MAX_AGE)
+                .build();
+        response.addCookie(stateCookie);
+    }
+
+    private OAuth2StateCookie parseOAuthStateCookie(String rawValue) {
+        if (!StringUtils.hasText(rawValue)) {
+            return null;
+        }
+        String[] parts = rawValue.split("\\|", -1);
+        String state = parts[0];
+        String provider = parts.length > 1 && StringUtils.hasText(parts[1]) ? parts[1] : null;
+        boolean retried = parts.length > 2 && "1".equals(parts[2]);
+        return new OAuth2StateCookie(state, provider, retried);
+    }
+
+    private boolean isCognitoPreSignUpLinkRetryableError(String errorDescription) {
+        return StringUtils.hasText(errorDescription)
+                && errorDescription.toLowerCase().contains("already found an entry for username");
     }
 
     private void setAuthCookies(ServerHttpResponse response, String refreshToken, String cognitoUsername) {

@@ -65,6 +65,37 @@ public class UserEventListener {
         }
     }
 
+    @RabbitListener(queues = RabbitConfig.USER_ACCOUNT_LINKED_QUEUE)
+    public void handleAccountLinkedEvent(AccountLinkedEvent event) {
+        log.info("Received AccountLinkedEvent from RabbitMQ: {}", event);
+        if (event.userId() == null) {
+            log.warn("AccountLinkedEvent userId is null: {}", event);
+            return;
+        }
+
+        String providerLabel = formatProviderLabel(event.provider());
+        NotificationDto notificationDto = notificationCommandService.create(
+                event.userId(),
+                "기존 계정과 연동되었어요.",
+                "동일한 이메일의 기존 계정에 %s 로그인 수단이 연결되었어요.".formatted(providerLabel),
+                NotificationLevel.INFO
+        );
+        if (notificationDto != null) {
+            sseService.send(notificationDto, EVENT_NAME, event.userId());
+        }
+    }
+
+    private String formatProviderLabel(String provider) {
+        if (provider == null || provider.isBlank()) {
+            return "소셜";
+        }
+        return switch (provider.trim().toUpperCase()) {
+            case "GOOGLE" -> "Google";
+            case "KAKAO" -> "카카오";
+            default -> provider.trim();
+        };
+    }
+
 
     /**
      * CQRS 프로필 동기화 (Kafka 리스너)
