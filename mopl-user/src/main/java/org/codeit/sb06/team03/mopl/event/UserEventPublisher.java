@@ -25,6 +25,16 @@ public class UserEventPublisher {
      */
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handleAccountLinkedEvent(AccountLinkedEvent event) {
+        log.info("Publishing AccountLinkedEvent to RabbitMQ: {}", event);
+        rabbitTemplate.convertAndSend(
+                RabbitConfig.USER_EXCHANGE,
+                RabbitConfig.USER_ACCOUNT_LINKED_ROUTING_KEY,
+                event
+        );
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleRoleUpdatedEvent(RoleUpdatedEvent event) {
         log.info("Publishing RoleUpdatedEvent to RabbitMQ: {}", event);
         rabbitTemplate.convertAndSend(

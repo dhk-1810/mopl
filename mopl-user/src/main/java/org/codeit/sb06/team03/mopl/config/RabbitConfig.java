@@ -14,6 +14,7 @@ public class RabbitConfig {
     public static final String USER_EXCHANGE = "mopl.user.exchange";
     public static final String USER_ROLE_UPDATED_ROUTING_KEY = "mopl.user.role-updated";
     public static final String USER_FOLLOWED_ROUTING_KEY = "mopl.user.followed";
+    public static final String USER_ACCOUNT_LINKED_ROUTING_KEY = "mopl.user.account-linked";
 
     public static final String IMAGE_EXCHANGE = "mopl.image.exchange";
     public static final String IMAGE_UPLOAD_ROUTING_KEY = "mopl.image.upload";

@@ -3,6 +3,7 @@ package org.codeit.sb06.team03.mopl.dto.request;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.lang.Nullable;
 
 import java.util.UUID;
 
@@ -15,6 +16,9 @@ public record OAuthUserSyncRequest(
         String email,
 
         @NotBlank
-        String name
+        String name,
+
+        @Nullable
+        String provider
 ) {
 }

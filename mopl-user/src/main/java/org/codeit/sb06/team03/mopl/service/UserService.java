@@ -7,6 +7,7 @@ import org.codeit.sb06.team03.mopl.dto.response.UserDto;
 import org.codeit.sb06.team03.mopl.entity.User;
 import org.codeit.sb06.team03.mopl.enums.Role;
 import org.codeit.sb06.team03.mopl.enums.SortDirection;
+import org.codeit.sb06.team03.mopl.event.AccountLinkedEvent;
 import org.codeit.sb06.team03.mopl.event.AccountLockUpdatedEvent;
 import org.codeit.sb06.team03.mopl.event.PasswordResetEvent;
 import org.codeit.sb06.team03.mopl.event.ProfileCreatedEvent;
@@ -33,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -145,14 +147,25 @@ public class UserService {
     public UserDto syncOAuthUser(OAuthUserSyncRequest request) {
         String email = validateEmail(request.email());
 
-        User user = writeTx.execute(status -> userRepository.findById(request.id())
-                .orElseGet(() -> userRepository.findByEmail(email)
-                        .orElseGet(() -> {
-                            User newUser = User.create(request.id(), email, request.name());
-                            userRepository.save(newUser);
-                            eventPublisher.publishEvent(new ProfileCreatedEvent(newUser.getId(), newUser.getName(), null));
-                            return newUser;
-                        })));
+        User user = writeTx.execute(status -> {
+            Optional<User> existingOpt = userRepository.findById(request.id())
+                    .or(() -> userRepository.findByEmail(email));
+
+            if (existingOpt.isPresent()) {
+                User existingUser = existingOpt.get();
+                if (existingUser.linkProvider(request.provider())) {
+                    userRepository.save(existingUser);
+                    String normalizedProvider = request.provider().trim().toUpperCase();
+                    eventPublisher.publishEvent(new AccountLinkedEvent(existingUser.getId(), normalizedProvider));
+                }
+                return existingUser;
+            }
+
+            User newUser = User.create(request.id(), email, request.name(), request.provider());
+            userRepository.save(newUser);
+            eventPublisher.publishEvent(new ProfileCreatedEvent(newUser.getId(), newUser.getName(), null));
+            return newUser;
+        });
 
         String presignedUrl = imageQueryService.getPresignedUrl(user.getImageKey());
         return UserDto.from(user, presignedUrl);
