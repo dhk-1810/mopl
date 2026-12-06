@@ -13,6 +13,7 @@ import org.codeit.sb06.team03.mopl.dto.response.CursorResponsePlaylistDto;
 import org.codeit.sb06.team03.mopl.dto.response.PlaylistDto;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.RequestHeader;
 import java.util.UUID;
 
@@ -30,7 +31,7 @@ public interface PlaylistApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<PlaylistDto> postPlaylist(
             PlaylistCreateRequest request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트 목록 조회 (커서 페이지네이션)")
@@ -40,7 +41,7 @@ public interface PlaylistApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<CursorResponsePlaylistDto> getPlaylists(
             @ParameterObject CursorRequestPlaylistDto request,
-            @RequestHeader(value = "X-User-Id", required = false) UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트 단건 조회")
@@ -50,7 +51,7 @@ public interface PlaylistApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<PlaylistDto> getPlaylist(
             UUID playlistId,
-            @RequestHeader(value = "X-User-Id", required = false) UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트 수정")
@@ -61,7 +62,7 @@ public interface PlaylistApi {
     ResponseEntity<PlaylistDto> patchPlaylist(
             UUID playlistId,
             PlaylistUpdateRequest request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트 삭제")
@@ -71,7 +72,7 @@ public interface PlaylistApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<Void> deletePlaylist(
             UUID playlistId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트에 컨텐츠 추가")
@@ -82,7 +83,7 @@ public interface PlaylistApi {
     ResponseEntity<Void> postCuration(
             UUID playlistId,
             UUID contentId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트에서 컨텐츠 삭제")
@@ -93,7 +94,7 @@ public interface PlaylistApi {
     ResponseEntity<Void> deleteCuration(
             UUID playlistId,
             UUID contentId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트 구독")
@@ -103,7 +104,7 @@ public interface PlaylistApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<Void> postSubscription(
             UUID playlistId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "플레이리스트 구독 취소")
@@ -113,7 +114,7 @@ public interface PlaylistApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<Void> deleteSubscription(
             UUID playlistId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
 }

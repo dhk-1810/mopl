@@ -7,6 +7,7 @@ import org.codeit.sb06.team03.mopl.dto.response.CursorResponseWatchingSessionDto
 import org.codeit.sb06.team03.mopl.dto.request.CursorWatchingSessionRequest;
 import org.codeit.sb06.team03.mopl.exception.WatchingSessionAccessDeniedException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -21,7 +22,7 @@ public class WatchingSessionController {
     @GetMapping("/users/{watcherId}/watching-sessions")
     public ResponseEntity<WatchingSessionDto> getByWatcherId(
             @PathVariable UUID watcherId,
-            @RequestHeader(value = "X-User-Id", required = false) UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         WatchingSessionDto sessionDetails = watchingSessionCompositeService
                 .getByWatcherId(watcherId);

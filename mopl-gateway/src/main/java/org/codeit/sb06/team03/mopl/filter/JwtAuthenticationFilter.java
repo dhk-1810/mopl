@@ -136,7 +136,6 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
                         log.debug("Cognito JWT verification success for path {}. UserId: {}, Role: {}", path, userId, role);
 
                         ServerHttpRequest.Builder requestBuilder = request.mutate()
-                                .header("X-User-Id", userId)
                                 .header("X-User-Role", role);
 
                         return chain.filter(exchange.mutate().request(requestBuilder.build()).build());

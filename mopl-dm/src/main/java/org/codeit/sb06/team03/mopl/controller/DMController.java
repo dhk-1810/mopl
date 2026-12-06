@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.codeit.sb06.team03.mopl.service.composite.DMCompositeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -26,7 +27,7 @@ public class DMController implements DMApi {
     @GetMapping
     public ResponseEntity<CursorResponseDMChatRoomDto> getDMChatRooms(
             @ModelAttribute CursorRequestDMChatRoomDto request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         CursorResponseDMChatRoomDto response = dmCompositeService.getDMChatRooms(request, userId);
         return ResponseEntity.status(HttpStatus.OK).body(response);
@@ -36,7 +37,7 @@ public class DMController implements DMApi {
     @PostMapping
     public ResponseEntity<DMChatRoomDto> createDMChatRoom(
             @RequestBody(required = true) @Valid DMChatRoomCreateRequest request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         DMChatRoomDto response = dmCompositeService.createDMChatRoom(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -47,7 +48,7 @@ public class DMController implements DMApi {
     public ResponseEntity<Void> readDirectMessage(
             @PathVariable UUID conversationId,
             @PathVariable UUID directMessageId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         dmCompositeService.readDM(conversationId, directMessageId, userId);
         return ResponseEntity.noContent().build();
@@ -57,7 +58,7 @@ public class DMController implements DMApi {
     @GetMapping("/{conversationId}")
     public ResponseEntity<DMChatRoomDto> getDMChatRoom(
             @PathVariable UUID conversationId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         DMChatRoomDto response = dmCompositeService.getDMChatRoom(conversationId, userId);
         return ResponseEntity.status(HttpStatus.OK).body(response);
@@ -68,7 +69,7 @@ public class DMController implements DMApi {
     public ResponseEntity<CursorResponseDirectMessageDto> getDirectMessages(
             @PathVariable UUID conversationId,
             @ModelAttribute CursorRequestDirectMessageDto request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         CursorResponseDirectMessageDto response = dmCompositeService.getDMs(conversationId, request, userId);
         return ResponseEntity.status(HttpStatus.OK).body(response);
@@ -78,7 +79,7 @@ public class DMController implements DMApi {
     @GetMapping("/with")
     public ResponseEntity<DMChatRoomDto> getDMChatRoomWith(
             @RequestParam UUID userId,
-            @RequestHeader(value = "X-User-Id") UUID currentUserId
+            @AuthenticationPrincipal UUID currentUserId
     ) {
         DMChatRoomDto response = dmCompositeService.getDMChatRoomWith(userId, currentUserId);
         return ResponseEntity.status(HttpStatus.OK).body(response);

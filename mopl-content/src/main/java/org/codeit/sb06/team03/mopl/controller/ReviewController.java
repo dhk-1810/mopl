@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.codeit.sb06.team03.mopl.service.composite.ReviewCompositeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -24,7 +25,7 @@ public class ReviewController {
     @PostMapping
     public ResponseEntity<ReviewDto> create(
             @RequestBody @Valid ReviewCreateRequest request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         ReviewDto reviewDto = reviewCompositeService.createReview(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(reviewDto);
@@ -34,7 +35,7 @@ public class ReviewController {
     public ResponseEntity<ReviewDto> update(
             @PathVariable UUID reviewId,
             @RequestBody @Valid ReviewUpdateRequest request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         ReviewDto reviewDto = reviewCompositeService.updateReview(reviewId, request, userId);
         return ResponseEntity.ok(reviewDto);
@@ -43,7 +44,7 @@ public class ReviewController {
     @DeleteMapping("/{reviewId}")
     public ResponseEntity<Void> delete(
             @PathVariable UUID reviewId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         reviewCompositeService.deleteReview(reviewId, userId);
         return ResponseEntity.noContent().build();

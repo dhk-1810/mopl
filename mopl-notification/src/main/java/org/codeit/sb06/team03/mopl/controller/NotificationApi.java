@@ -10,7 +10,7 @@ import org.codeit.sb06.team03.mopl.dto.request.CursorRequestNotificationDto;
 import org.codeit.sb06.team03.mopl.dto.response.CursorResponseNotificationDto;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import java.util.UUID;
 
 @Tag(name = "알림")
@@ -25,12 +25,12 @@ public interface NotificationApi {
     @ApiResponse(responseCode = "400", description = "잘못된 요청")
     @ApiResponse(responseCode = "401", description = "인증 오류")
     @ApiResponse(responseCode = "500", description = "서버 오류")
-    ResponseEntity<CursorResponseNotificationDto> getNotifications(@ParameterObject CursorRequestNotificationDto request, @RequestHeader(value = "X-User-Id") UUID userId);
+    ResponseEntity<CursorResponseNotificationDto> getNotifications(@ParameterObject CursorRequestNotificationDto request, @AuthenticationPrincipal UUID userId);
 
     @Operation(summary = "알림 읽음 처리")
     @ApiResponse(responseCode = "204", description = "성공")
     @ApiResponse(responseCode = "400", description = "잘못된 요청")
     @ApiResponse(responseCode = "401", description = "인증 오류")
     @ApiResponse(responseCode = "500", description = "서버 오류")
-    ResponseEntity<Void> deleteNotification(UUID id, @RequestHeader(value = "X-User-Id") UUID userId);
+    ResponseEntity<Void> deleteNotification(UUID id, @AuthenticationPrincipal UUID userId);
 }

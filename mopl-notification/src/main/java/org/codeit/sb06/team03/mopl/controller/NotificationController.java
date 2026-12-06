@@ -5,6 +5,7 @@ import org.codeit.sb06.team03.mopl.dto.request.CursorRequestNotificationDto;
 import org.codeit.sb06.team03.mopl.dto.response.CursorResponseNotificationDto;
 import org.codeit.sb06.team03.mopl.service.composite.NotificationCompositeService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
@@ -19,7 +20,7 @@ public class NotificationController implements NotificationApi {
     @GetMapping
     public ResponseEntity<CursorResponseNotificationDto> getNotifications(
             @ModelAttribute CursorRequestNotificationDto request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         return ResponseEntity.ok(notificationCompositeService.getNotifications(request, userId));
     }
@@ -28,7 +29,7 @@ public class NotificationController implements NotificationApi {
     @DeleteMapping("/{notificationId}")
     public ResponseEntity<Void> deleteNotification(
             @PathVariable UUID notificationId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     ) {
         notificationCompositeService.deleteNotification(notificationId, userId);
         return ResponseEntity.noContent().build();

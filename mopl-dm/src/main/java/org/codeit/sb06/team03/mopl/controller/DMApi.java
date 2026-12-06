@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.codeit.sb06.team03.mopl.ErrorResponse;
 import org.codeit.sb06.team03.mopl.controller.*;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +39,7 @@ public interface DMApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<CursorResponseDMChatRoomDto> getDMChatRooms(
             @ModelAttribute CursorRequestDMChatRoomDto request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "대화 생성")
@@ -48,7 +49,7 @@ public interface DMApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<DMChatRoomDto> createDMChatRoom(
             @RequestBody(required = true) @Valid DMChatRoomCreateRequest request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "DM 읽음 처리")
@@ -59,7 +60,7 @@ public interface DMApi {
     ResponseEntity<Void> readDirectMessage(
             @PathVariable UUID dmChatRoomId,
             @PathVariable UUID directMessageId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "대화 조회")
@@ -70,7 +71,7 @@ public interface DMApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<DMChatRoomDto> getDMChatRoom(
             @PathVariable UUID dmChatRoomId,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "DM 목록 조회 (커서 페이지네이션)")
@@ -81,7 +82,7 @@ public interface DMApi {
     ResponseEntity<CursorResponseDirectMessageDto> getDirectMessages(
             @PathVariable UUID dmChatRoomId,
             @ModelAttribute CursorRequestDirectMessageDto request,
-            @RequestHeader(value = "X-User-Id") UUID userId
+            @AuthenticationPrincipal UUID userId
     );
 
     @Operation(summary = "특정 사용자와의 대화 조회")
@@ -92,6 +93,6 @@ public interface DMApi {
     @ApiResponse(responseCode = "500", description = "서버 오류")
     ResponseEntity<DMChatRoomDto> getDMChatRoomWith(
             @Parameter(required = true) @RequestParam UUID userId,
-            @RequestHeader(value = "X-User-Id") UUID currentUserId
+            @AuthenticationPrincipal UUID currentUserId
     );
 }
