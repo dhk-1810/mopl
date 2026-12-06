@@ -97,7 +97,8 @@ public class GatewayCognitoAuthService {
             }
 
             return toAuthResult(result.accessToken(), result.idToken(), result.refreshToken());
-        }).subscribeOn(Schedulers.boundedElastic());
+        }).subscribeOn(Schedulers.boundedElastic())
+                .flatMap(this::enrichUserFromUserService);
     }
 
     public Mono<CognitoAuthResult> refresh(String refreshToken, String cognitoUsername) {
@@ -136,7 +137,8 @@ public class GatewayCognitoAuthService {
                     : refreshToken;
 
             return toAuthResult(result.accessToken(), result.idToken(), effectiveRefreshToken);
-        }).subscribeOn(Schedulers.boundedElastic());
+        }).subscribeOn(Schedulers.boundedElastic())
+                .flatMap(this::enrichUserFromUserService);
     }
 
     private Mono<CognitoAuthResult> refreshViaOAuthTokenEndpoint(String refreshToken) {
@@ -169,7 +171,8 @@ public class GatewayCognitoAuthService {
                             idToken,
                             StringUtils.hasText(newRefreshToken) ? newRefreshToken : refreshToken
                     );
-                });
+                })
+                .flatMap(this::enrichUserFromUserService);
     }
 
     public Mono<Void> signOut(String accessToken, String refreshToken) {
@@ -247,11 +250,16 @@ public class GatewayCognitoAuthService {
                     CognitoAuthResult authResult = toAuthResult(accessToken, idToken, refreshToken);
                     String resolvedProvider = resolveProviderForSync(provider, idToken);
                     return syncOAuthUserNonBlocking(authResult.jwtDto().userDto(), resolvedProvider)
-                            .thenReturn(authResult);
+                            .map(syncedUser -> new CognitoAuthResult(
+                                    new GatewayJwtDto(syncedUser, authResult.jwtDto().accessToken()),
+                                    authResult.refreshToken(),
+                                    authResult.cognitoUsername()
+                            ))
+                            .defaultIfEmpty(authResult);
                 });
     }
 
-    private Mono<Void> syncOAuthUserNonBlocking(GatewayUserDto userDto, String provider) {
+    private Mono<GatewayUserDto> syncOAuthUserNonBlocking(GatewayUserDto userDto, String provider) {
         Map<String, Object> payload = new HashMap<>();
         payload.put("id", userDto.id().toString());
         payload.put("email", userDto.email());
@@ -266,7 +274,7 @@ public class GatewayCognitoAuthService {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(payload)
                 .retrieve()
-                .toBodilessEntity()
+                .bodyToMono(GatewayUserDto.class)
                 .timeout(OAUTH_SYNC_TIMEOUT)
                 .doOnSuccess(res -> log.info("Synced OAuth user to mopl-user: id={}, email={}, provider={}",
                         userDto.id(), userDto.email(), provider))
@@ -274,8 +282,30 @@ public class GatewayCognitoAuthService {
                     log.warn("Non-blocking OAuth user sync to mopl-user failed (login will proceed): id={}, reason={}",
                             userDto.id(), e.getMessage());
                     return Mono.empty();
+                });
+    }
+
+    private Mono<CognitoAuthResult> enrichUserFromUserService(CognitoAuthResult authResult) {
+        UUID userId = authResult.jwtDto().userDto().id();
+        String accessToken = authResult.jwtDto().accessToken();
+
+        return webClient.get()
+                .uri(userServiceUrl + "/api/users/{userId}", userId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .retrieve()
+                .bodyToMono(GatewayUserDto.class)
+                .timeout(OAUTH_SYNC_TIMEOUT)
+                .map(userDto -> new CognitoAuthResult(
+                        new GatewayJwtDto(userDto, accessToken),
+                        authResult.refreshToken(),
+                        authResult.cognitoUsername()
+                ))
+                .onErrorResume(e -> {
+                    log.warn("Failed to fetch user profile from mopl-user (falling back to Cognito claims): id={}, reason={}",
+                            userId, e.getMessage());
+                    return Mono.just(authResult);
                 })
-                .then();
+                .defaultIfEmpty(authResult);
     }
 
     private String resolveProviderForSync(String provider, String idToken) {
